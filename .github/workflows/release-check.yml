@@ -165,14 +165,14 @@ jobs:
           sudo apt-get update
           sudo apt-get satisfy -y "$(dpkg-deb --field "$APP_FILE" Depends)"
           sudo apt-get install -y webkit2gtk-driver xvfb dbus
-      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         if: matrix.check == 'e2e'
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - name: Install Tauri's WebDriver
         if: matrix.check == 'e2e'
         run: cargo install tauri-driver --locked --version 2.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - uses: ./.github/actions/setup-pnpm
@@ -262,7 +262,7 @@ jobs:
             tar -xJf "agent-dashboard-$PROGRAM.tar.xz" --strip-components 1 "agent-dashboard-$PROGRAM/agent-dashboard"
             echo "AGENT_DASHBOARD_BIN=$here/agent-dashboard" >> "$GITHUB_ENV"
           fi
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - uses: ./.github/actions/setup-pnpm
