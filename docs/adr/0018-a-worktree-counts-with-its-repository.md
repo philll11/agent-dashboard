@@ -29,7 +29,6 @@ Each surface names the worktree beside the project, so what a worktree cost can 
 - **Asking git** (`git worktree list`) would need git installed and on the path of a desktop app, start a process per folder, and know nothing of a worktree that is gone.
 - **Grouping by the repository's remote** would join two clones that a person keeps apart, and leave out a repository without a remote.
 - **Joining a folder inside a repository to the repository** would hide the parts of a monorepo, which are projects a person looks for.
-
 - **Joining folders that differ in the case of any letter** could join two folders, because Windows lets a folder tell names apart by case, as WSL's do.
 
 ## Consequences

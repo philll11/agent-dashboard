@@ -3,6 +3,33 @@
 Every release of agent-dashboard, called claude-dashboard before version 2, newest first.
 A release's notes on GitHub come from its section here.
 
+## Version 2.2.0 (2026-12-23)
+
+Every project and session can be found, with what it cost, and a git worktree counts with its repository.
+Every surface has the same version number.
+The binaries are not signed.
+
+Update the command line, the desktop app and the VS Code extension together.
+Once one of them has opened the history, a 2.1 surface still reads it, but records nothing new until it is updated.
+
+### What is new
+
+- **"Other projects" opens**, on Projects and with Enter in the terminal, and lists the small projects with all their figures.
+  On the Overview, a top project opens its sessions, and "Other projects" opens Projects with that group open.
+- **Search and sorting on Projects**: search by name, folder or worktree, with the matches' cost added up, and sort by any column, "Last active" included.
+- **Search and sorting on Sessions**: sort by start, duration, requests, subagents, tokens or cost, search by project folder and worktree as well as title, and search the project menu.
+  The summary shows what the matching sessions cost.
+- **"Last month" and custom dates** in every section, and "Last month" in the terminal.
+
+### Changed
+
+- A git worktree's sessions count with its repository, those already in the history included, and each session names its worktree.
+  A worktree that was deleted before 2.2 reads the history counts with its repository only if it was in the repository's own `.claude/worktrees` or `.worktrees`; any other stays a project of its own.
+- On Windows, a folder recorded as both `c:\code\app` and `C:\code\app` is one project.
+- Exports hold what the search and filters show, in the order shown, and exports of sessions and of requests have a last `worktree` column.
+- A project under an agent opens Sessions with that agent chosen too.
+- Long project names and folders wrap within their column, and the share bars of large projects differ in length as their shares do.
+
 ## Version 2.1.1 (2026-12-23)
 
 Prices for the newest Claude models, and libraries past their security advisories.
