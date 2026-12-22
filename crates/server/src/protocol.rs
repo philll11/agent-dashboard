@@ -317,6 +317,30 @@ pub struct Overview {
     pub projects: Vec<ProjectRow>,
 }
 
+/// What a list of sessions is ordered by.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "protocol.ts")]
+pub enum SessionFigure {
+    #[default]
+    Started,
+    Duration,
+    Requests,
+    Subagents,
+    Tokens,
+    Cost,
+}
+
+/// The order of a list of sessions; the one started last comes first where nothing else decides.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "protocol.ts")]
+pub struct SessionOrder {
+    pub by: SessionFigure,
+    /// The smallest first, rather than the largest.
+    pub ascending: bool,
+}
+
 /// `sessions` parameters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -329,6 +353,10 @@ pub struct SessionsParams {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub search: Option<String>,
+    /// The one started last first when absent.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub order: Option<SessionOrder>,
     #[serde(default)]
     pub offset: u32,
     pub limit: u32,
@@ -365,13 +393,15 @@ pub struct SessionRow {
     pub drift: Option<f64>,
 }
 
-/// `sessions`: one page of sessions, the one started last first.
+/// `sessions`: one page of sessions, in the order asked for.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "protocol.ts")]
 pub struct SessionsPage {
     /// Sessions that match, on every page.
     pub total: u64,
+    /// The sessions that match, added up.
+    pub totals: Totals,
     pub rows: Vec<SessionRow>,
 }
 
@@ -970,6 +1000,10 @@ pub struct ExportParams {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub search: Option<String>,
+    /// For sessions: their order; the one started last first when absent.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub order: Option<SessionOrder>,
     /// For requests: only those of this session, by Claude Code's session id.
     #[serde(default)]
     #[ts(optional = nullable)]

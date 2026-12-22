@@ -1221,6 +1221,7 @@ impl Fixture {
         let limit = usize::try_from(params["limit"].as_u64().unwrap_or(500)).unwrap_or(500);
         SessionsPage {
             total: u64::try_from(rows.len()).unwrap_or(0),
+            totals: totals(rows.iter().map(|row| row.totals.cost.total).sum(), 0.0, 0.0),
             rows: rows.into_iter().skip(offset).take(limit).collect(),
         }
     }

@@ -27,9 +27,9 @@ use crate::protocol::{
     EndpointParams, FastPrices, Folder, FolderParams, FolderState, Health, HistoryFacts,
     ImportDone, ImportOffer, Imported, Initiators, Level, LongPrompt, Model, ModelDay, ModelRow,
     Overview, OverviewParams, PriceDrift, PriceRefresh, PriceRow, Prices, PricesParams, Project,
-    ProjectRow, Provenance, SessionDetail, SessionParams, SessionRow, SessionsPage, SessionsParams,
-    Settings, SettingsChange, Status, StatusLineApply, StatusLineParams, StatusLinePlan, Tokens,
-    Totals, WhoRow, WindowReading, Worktree,
+    ProjectRow, Provenance, SessionDetail, SessionFigure, SessionOrder, SessionParams, SessionRow,
+    SessionsPage, SessionsParams, Settings, SettingsChange, Status, StatusLineApply,
+    StatusLineParams, StatusLinePlan, Tokens, Totals, WhoRow, WindowReading, Worktree,
 };
 use crate::search::Search;
 use crate::statusline;
@@ -327,10 +327,12 @@ impl Answers {
             range,
             &params.filters,
             params.search.as_deref(),
+            params.order.unwrap_or_default(),
         )?;
         let limit = params.limit.clamp(1, LONGEST_PAGE) as usize;
         Ok(SessionsPage {
             total: matching.len() as u64,
+            totals: totals(&added(&matching)),
             rows: matching
                 .into_iter()
                 .skip(params.offset as usize)
@@ -863,18 +865,21 @@ fn apply_status_line(app: &App, params: &StatusLineApply) -> Result<bool, Fault>
 /// A session that matches, with what its row leaves out.
 pub(crate) struct Matching {
     pub row: SessionRow,
+    /// Its requests added up, as the core does.
+    pub totals: report::Totals,
     /// Requests its subagents made.
     pub subagent_requests: u64,
 }
 
 /// The sessions with requests in `range` that `filters` admit and that `search` finds by title,
-/// id, project or folder, the one started last first.
+/// id, project or folder, in `order`.
 pub(crate) fn matching_sessions(
     app: &App,
     history: &History,
     range: Range,
     filters: &crate::protocol::Filters,
     search: Option<&str>,
+    order: SessionOrder,
 ) -> Result<Vec<Matching>, Fault> {
     let names = Names::of(history);
     let filter = filter(&names, filters)?;
@@ -928,17 +933,61 @@ pub(crate) fn matching_sessions(
                         reported_usd,
                         drift,
                     },
+                    totals: session.totals,
                     subagent_requests: session.subagents.requests,
                 })
             })
             .collect();
-    matching.sort_by(|a, b| {
-        b.row
-            .first_ms
-            .cmp(&a.row.first_ms)
+    sort_sessions(&mut matching, order);
+    Ok(matching)
+}
+
+/// Puts sessions in `order`; those that are equal in it, the one started last first.
+fn sort_sessions(sessions: &mut [Matching], order: SessionOrder) {
+    let figure = |a: &Matching, b: &Matching| match order.by {
+        SessionFigure::Started => a.row.first_ms.cmp(&b.row.first_ms),
+        SessionFigure::Duration => {
+            let length = |session: &Matching| session.row.last_ms - session.row.first_ms;
+            length(a).cmp(&length(b))
+        }
+        SessionFigure::Requests => a.totals.requests.cmp(&b.totals.requests),
+        SessionFigure::Subagents => a.row.subagents.cmp(&b.row.subagents),
+        SessionFigure::Tokens => {
+            let all = |session: &Matching| {
+                let tokens = session.totals.tokens;
+                tokens.input
+                    + tokens.output
+                    + tokens.cache_read
+                    + tokens.cache_write_5m
+                    + tokens.cache_write_1h
+            };
+            all(a).cmp(&all(b))
+        }
+        SessionFigure::Cost => a.totals.cost.total().total_cmp(&b.totals.cost.total()),
+    };
+    sessions.sort_by(|a, b| {
+        let by_figure = figure(a, b);
+        let by_figure = if order.ascending {
+            by_figure
+        } else {
+            by_figure.reverse()
+        };
+        by_figure
+            .then_with(|| b.row.first_ms.cmp(&a.row.first_ms))
             .then_with(|| a.row.id.cmp(&b.row.id))
     });
-    Ok(matching)
+}
+
+/// The sessions added up, in one order whatever theirs is, so that the same sessions always show
+/// the same cents.
+fn added(sessions: &[Matching]) -> report::Totals {
+    let mut parts: Vec<&Matching> = sessions.iter().collect();
+    parts.sort_by(|a, b| a.row.id.cmp(&b.row.id));
+    let mut sum = report::Totals::default();
+    for part in parts {
+        sum.merge(&part.totals);
+    }
+    sum
 }
 
 /// The git worktrees of the folders in `folders`, by name.

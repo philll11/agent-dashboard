@@ -89,7 +89,8 @@ export const SCENARIOS: Record<string, Scenario> = {
   "too-new-schema": { options: { tooNewSchema: true }, unreadable: true },
   /** The claude-usage dashboard's database holds July, which no transcript does. */
   "claude-usage": { options: { claudeUsage: true } },
-  /** Servers of their own for the browser tests that change something. */
+  /** Servers of their own for the browser tests that change something. No other test uses them, since
+   * what it finds there would depend on which ran first. */
   "change-status-line": { options: { noLimits: true } },
   "change-endpoint": { options: { noLimits: true } },
   "change-folders": {},

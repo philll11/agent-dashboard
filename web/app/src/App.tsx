@@ -45,7 +45,16 @@ import {
 } from "./view";
 
 /** Filters and paging start over when what they apply to changes. */
-const STARTS_OVER: readonly (keyof View)[] = ["section", "range", "project", "model", "search"];
+const STARTS_OVER: readonly (keyof View)[] = [
+  "section",
+  "range",
+  "dates",
+  "agent",
+  "project",
+  "model",
+  "search",
+  "sessionOrder",
+];
 
 export function App({ host }: { host: Host }) {
   const store = useMemo(() => new Store(host.backend), [host]);

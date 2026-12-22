@@ -328,6 +328,7 @@ pub fn write(
                 range,
                 &params.filters,
                 params.search.as_deref(),
+                params.order.unwrap_or_default(),
             )?;
             out.table(&rows(&sessions, |session| SessionRow::of(&app, session)))
         }

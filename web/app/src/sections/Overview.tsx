@@ -1,7 +1,7 @@
 // Overview: plan limits, today, this week and this month, cost per day by model, top projects and
 // models, for the chosen days and filters.
 
-import { Fragment, useState } from "react";
+import { Fragment, type MouseEvent, useState } from "react";
 
 import type {
   CostProvenance,
@@ -39,8 +39,10 @@ import {
   startOfWeek,
 } from "../format";
 import { seriesFill } from "../models";
+import { BY_COST, tokensOf } from "../projects";
 import { ChartIcon, TableIcon, Warning } from "../ui/icons";
 import { Panel, Pause, Tile, TableScroll } from "../ui/panels";
+import { toTop } from "../ui/scroll";
 import { useNow } from "../ui/time";
 import { useView } from "../view";
 import {
@@ -58,13 +60,14 @@ import {
   SectionHead,
   signedPercent,
   PROVENANCE_BADGE,
-  tokensOf,
   useDays,
   useFilters,
   useDaysScope,
+  useAgents,
   useByAgent,
   useProvenance,
-  useRangeText,
+  useOpenProject,
+  useRange,
   useSeries,
 } from "./common";
 import { ExportMenu } from "../exports";
@@ -505,7 +508,7 @@ function DailyCost({
 }) {
   const status = useStatus();
   const series = useSeries();
-  const rangeText = useRangeText();
+  const range = useRange();
   const [asTable, setAsTable] = useState(false);
   const provenance = useProvenance(overview?.totals);
   const name = costName(provenance);
@@ -529,7 +532,7 @@ function DailyCost({
     (best, total, index) => (total > (totals[best] ?? 0) ? index : best),
     0,
   );
-  const label = `${name} per ${per} by ${by}, ${rangeText}: ${money(
+  const label = `${name} per ${per} by ${by}, ${range.text}: ${money(
     overview.totals.cost.total,
   )} in all${
     columns[highest] && (totals[highest] ?? 0) > 0
@@ -540,7 +543,7 @@ function DailyCost({
     <Panel
       className="grow"
       title={`${name} per ${per}`}
-      subtitle={`${costSource(provenance)} · ${rangeText}`}
+      subtitle={`${costSource(provenance)} · ${range.text}`}
       actions={
         <button
           type="button"
@@ -607,26 +610,24 @@ function ranked(rows: readonly ProjectRow[], keep: number) {
   const rest = rows.slice(shown.length);
   return [
     ...shown.map((row) => ({
-      key: row.project.id,
+      project: row.project.id,
       name: row.project.name,
       cost: row.totals.cost.total,
-      mono: true,
     })),
     ...(rest.length > 0
       ? [
           {
-            key: "other",
+            project: undefined,
             name: "Other projects",
             cost: rest.reduce((sum, row) => sum + row.totals.cost.total, 0),
-            mono: false,
           },
         ]
       : []),
   ];
 }
 
-/** The projects that cost the most, and the rest together; each agent's apart while the view
- * covers several, on one scale. */
+/** The projects that cost the most, which open their sessions, and the rest together, which open in
+ * Projects; each agent's apart while the view covers several, on one scale. */
 function TopProjects({
   projects,
   totals,
@@ -636,8 +637,21 @@ function TopProjects({
   totals: Totals | undefined;
   byAgent: AgentOverview[] | undefined;
 }) {
-  const rangeText = useRangeText();
+  const range = useRange();
   const provenance = useProvenance(totals);
+  const { view, change } = useView();
+  const openProject = useOpenProject();
+  const agents = useAgents();
+  const openOthers = (agent: string) => (event: MouseEvent) => {
+    event.preventDefault();
+    change({
+      section: "projects",
+      projectSearch: "",
+      projectOrder: BY_COST,
+      opened: view.opened.includes(agent) ? view.opened : [...view.opened, agent],
+    });
+    toTop();
+  };
   const groups = byAgent
     ? byAgent.map((group) => ({
         agent: group.agent,
@@ -645,12 +659,24 @@ function TopProjects({
       }))
     : [{ agent: undefined, items: ranked(projects ?? [], 5) }];
   const largest = Math.max(...groups.flatMap((group) => group.items.map((item) => item.cost)), 0);
-  const ranking = (items: ReturnType<typeof ranked>) => (
+  const ranking = (items: ReturnType<typeof ranked>, agent: string | undefined) => (
     <ol className="ranking">
       {items.map((item) => (
-        <li key={item.key}>
+        <li key={item.project ?? "other"}>
           <div className="ranking-row">
-            <span className={item.mono ? "mono name" : "name"}>{item.name}</span>
+            {item.project === undefined ? (
+              <a className="name" href="#projects" onClick={openOthers(agent ?? agents[0] ?? "")}>
+                {item.name}
+              </a>
+            ) : (
+              <a
+                className="mono name"
+                href={`#project-${item.project}`}
+                onClick={openProject(item.project, agent ?? view.agent)}
+              >
+                {item.name}
+              </a>
+            )}
             <Pause />
             <span className="figure">{money(item.cost)}</span>
           </div>
@@ -663,12 +689,10 @@ function TopProjects({
     <Panel
       className="side"
       title="Top projects"
-      subtitle={`${costName(provenance)} · ${rangeText}`}
+      subtitle={`${costName(provenance)} · ${range.text}`}
     >
       {projects?.length === 0 ? (
-        <p className="note">
-          No projects {rangeText === "today" ? "today" : `in the ${rangeText}`}.
-        </p>
+        <p className="note">No projects {range.phrase}.</p>
       ) : byAgent ? (
         groups.map((group) => (
           <section
@@ -680,11 +704,15 @@ function TopProjects({
               <span className="swatch" style={{ background: agentFill(group.agent ?? "") }} />
               {agentName(group.agent ?? "")}
             </h3>
-            {group.items.length > 0 ? ranking(group.items) : <p className="note">No projects.</p>}
+            {group.items.length > 0 ? (
+              ranking(group.items, group.agent)
+            ) : (
+              <p className="note">No projects.</p>
+            )}
           </section>
         ))
       ) : (
-        ranking(groups[0]?.items ?? [])
+        ranking(groups[0]?.items ?? [], undefined)
       )}
     </Panel>
   );
@@ -748,7 +776,7 @@ function ModelsPanel({
   totals: OverviewAnswer["totals"] | undefined;
   byAgent: AgentOverview[] | undefined;
 }) {
-  const rangeText = useRangeText();
+  const range = useRange();
   const prices = useRequest("prices", { models: [] }).data;
   const series = useSeries();
   const provenance = useProvenance(totals);
@@ -757,7 +785,7 @@ function ModelsPanel({
   return (
     <Panel
       title="Models"
-      aside={`· ${rangeText}`}
+      aside={`· ${range.text}`}
       actions={
         totals && tokensOf(totals) > 0 ? (
           <span className="subtitle">

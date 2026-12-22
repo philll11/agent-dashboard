@@ -876,6 +876,7 @@ fn enter_on_an_agents_row_of_the_projects_filters_the_dashboard_to_it() {
                     agent.unwrap_or("every agent")
                 )
             }
+            super::view::projects::Row::Small(row, _) => format!("small {}", row.project.name),
         })
         .collect();
     assert_eq!(
@@ -902,6 +903,87 @@ fn enter_on_an_agents_row_of_the_projects_filters_the_dashboard_to_it() {
     assert_eq!(state.agent.as_deref(), Some("copilot-cli"));
     assert_eq!(state.project, None);
     assert_eq!(state.section, Section::Overview);
+}
+
+/// The table's rows as one line of text each.
+fn project_lines(state: &State) -> Vec<String> {
+    use super::view::projects::{Row, rows};
+    rows(state)
+        .iter()
+        .map(|row| match row {
+            Row::Agent(agent, _) => (*agent).to_owned(),
+            Row::Project(row, _) => row.project.name.clone(),
+            Row::Others(rows, _) => format!("{} others", rows.len()),
+            Row::Small(row, _) => format!("  {}", row.project.name),
+        })
+        .collect()
+}
+
+#[test]
+fn enter_on_the_other_projects_lists_each_of_them_and_enter_again_closes_them() {
+    let fixture = Fixture::new(Variant::TwoAgents);
+    let mut state = state(&fixture, NARROW, dark(), |state| {
+        state.section = Section::Projects;
+    });
+    let closed = project_lines(&state);
+    assert_eq!(closed[6], "6 others");
+    let total = |state: &State| {
+        shown(state)
+            .lines()
+            .find(|line| line.contains("Total"))
+            .map(str::to_owned)
+    };
+    for _ in 0..6 {
+        state.update(key(KeyCode::Down));
+        answer(&mut state, &fixture);
+    }
+    assert!(shown(&state).contains("Other projects ►"));
+    assert!(shown(&state).contains("Enter open"));
+    let before = total(&state);
+
+    state.update(key(KeyCode::Enter));
+    answer(&mut state, &fixture);
+    let open = project_lines(&state);
+    assert_eq!(state.overlay, None);
+    assert_eq!(open.len(), closed.len() + 6);
+    assert_eq!(open[..7], closed[..7]);
+    assert!(open[7..13].iter().all(|line| line.starts_with("  ")));
+    assert_eq!(
+        open[13..],
+        closed[7..],
+        "another agent's rows are as they were"
+    );
+    assert!(shown(&state).contains("Other projects ▼"));
+    assert_eq!(total(&state), before, "no project is counted twice");
+
+    // A small project opens as any other does.
+    state.update(key(KeyCode::Enter));
+    answer(&mut state, &fixture);
+    assert_eq!(project_lines(&state), closed);
+    state.update(key(KeyCode::Enter));
+    state.update(key(KeyCode::Down));
+    answer(&mut state, &fixture);
+    let name = open[7].trim().to_owned();
+    assert!(shown(&state).contains(&format!("{name} · Claude Code · cost per day")));
+    state.update(key(KeyCode::Enter));
+    assert!(state.project.is_some_and(|project| project.contains(&name)));
+    assert_eq!(state.section, Section::Overview);
+}
+
+#[test]
+fn last_month_covers_the_whole_month_before_this_one() {
+    let (mut state, _) = ready(NARROW);
+    state.update(typed('r'));
+    state.update(key(KeyCode::Down));
+    state.update(key(KeyCode::Down));
+    state.update(key(KeyCode::Enter));
+    assert_eq!(state.range, Range::LastMonth);
+    let days = state.days().expect("the days are known");
+    let today = state.status().expect("the status is known").today.clone();
+    assert!(days.last < today && days.first.ends_with("-01"));
+    assert_eq!(days.first[..7], days.last[..7]);
+    let next = super::state::day(&days.last).tomorrow().unwrap();
+    assert_eq!(next.to_string(), format!("{}-01", &today[..7]));
 }
 
 #[test]

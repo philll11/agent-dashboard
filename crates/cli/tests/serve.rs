@@ -1030,7 +1030,7 @@ fn a_worktrees_sessions_count_with_their_repository() {
 }
 
 #[test]
-fn sessions_are_found_by_folder_and_worktree() {
+fn sessions_are_found_by_folder_and_worktree_and_put_in_any_order() {
     let (dir, root, history) = sessions_in_worktrees();
     let mut server = Server::start_with(dir, root, history);
     server.wait_for(|message| {
@@ -1038,10 +1038,10 @@ fn sessions_are_found_by_folder_and_worktree() {
             && message["params"]["done"] == message["params"]["total"]
     });
     let days = json!({"first": TODAY, "last": TODAY});
-    let mut page = |search: &str| {
+    let mut page = |search: Option<&str>, order: Value| {
         server.result(
             "sessions",
-            &json!({"days": days, "limit": 10, "search": search}),
+            &json!({"days": days, "limit": 10, "search": search, "order": order}),
         )
     };
 
@@ -1052,8 +1052,78 @@ fn sessions_are_found_by_folder_and_worktree() {
         ("redesign", vec!["web"]),
         ("ada", vec![]),
     ] {
-        let page = page(search);
+        let page = page(Some(search), json!(null));
         assert_eq!(ids(&page), found, "searching for {search}");
         assert_eq!(page["total"], found.len());
     }
+    for (by, ascending, order) in [
+        ("started", false, ["site", "web", "gate", "main"]),
+        ("started", true, ["main", "gate", "web", "site"]),
+        ("duration", false, ["web", "gate", "site", "main"]),
+        ("requests", false, ["gate", "web", "site", "main"]),
+        // Those that are equal still come with the one started last first.
+        ("requests", true, ["site", "main", "web", "gate"]),
+        ("tokens", false, ["gate", "web", "site", "main"]),
+        ("cost", false, ["gate", "web", "site", "main"]),
+        ("subagents", true, ["site", "web", "gate", "main"]),
+    ] {
+        let page = page(None, json!({"by": by, "ascending": ascending}));
+        assert_eq!(ids(&page), order, "by {by}, ascending {ascending}");
+    }
+
+    // The matches are added up whichever page shows.
+    let all = page(None, json!(null));
+    let some = page(Some("code/app"), json!(null));
+    assert_eq!(all["totals"]["requests"], 7);
+    assert_eq!(some["totals"]["requests"], 6);
+    let cost = |page: &Value| page["totals"]["cost"]["total"].as_f64().unwrap();
+    assert!((cost(&all) / 7.0 - cost(&some) / 6.0).abs() < 1e-9);
+}
+
+#[test]
+fn an_export_holds_what_the_search_shows_in_the_order_shown() {
+    let (dir, root, history) = sessions_in_worktrees();
+    let mut server = Server::start_with(dir, root, history);
+    server.wait_for(|message| {
+        message["method"] == "ingest/progress"
+            && message["params"]["done"] == message["params"]["total"]
+    });
+    let mut rows = |dataset: &str, search: &str, order: Value| -> Vec<Value> {
+        let path = server.dir.path().join(format!("{dataset}.json"));
+        server.result(
+            "export/save",
+            &json!({
+                "export": {
+                    "dataset": dataset,
+                    "format": "json",
+                    "days": {"first": TODAY, "last": TODAY},
+                    "filters": {},
+                    "search": search,
+                    "order": order,
+                },
+                "path": path,
+            }),
+        );
+        serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+    };
+    let field = |rows: &[Value], name: &str| -> Vec<Value> {
+        rows.iter().map(|row| row[name].clone()).collect()
+    };
+
+    let projects = rows("projects", "bugs-gate", Value::Null);
+    assert_eq!(field(&projects, "name"), ["app"]);
+    let sessions = rows(
+        "sessions",
+        "code/app",
+        json!({"by": "requests", "ascending": true}),
+    );
+    assert_eq!(field(&sessions, "session_id"), ["main", "web", "gate"]);
+    assert_eq!(
+        field(&sessions, "worktree"),
+        [
+            Value::Null,
+            json!("/home/ada/code/app/.claude/worktrees/redesign/web"),
+            json!("/home/ada/code/app/.claude/worktrees/bugs-gate"),
+        ]
+    );
 }

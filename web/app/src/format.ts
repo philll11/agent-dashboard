@@ -215,6 +215,23 @@ export function monthYear(day: string): string {
   return `${monthName(parsed)} ${String(parsed.year)}`;
 }
 
+/** A stretch of days, without what its two ends share: `14 November 2026`, `3 to 14 November
+ * 2026`, `28 October to 3 November 2026`; with the months cut to three letters when `short`. */
+export function daySpan(first: string, last: string, short = false): string {
+  const from = parseDay(first);
+  const to = parseDay(last);
+  const month = (day: CalendarDay) => (short ? monthName(day).slice(0, 3) : monthName(day));
+  const end = `${String(to.day)} ${month(to)} ${String(to.year)}`;
+  if (first === last) return end;
+  const sameYear = from.year === to.year;
+  const start = [
+    String(from.day),
+    ...(sameYear && from.month === to.month ? [] : [month(from)]),
+    ...(sameYear ? [] : [String(from.year)]),
+  ].join(" ");
+  return `${start} to ${end}`;
+}
+
 /** The day of a moment in the past, for a sentence: `today`, `yesterday`, or `on 12 October
  * 2026`. */
 export function dayWords(atMs: number, nowMs: number, timeZone: string): string {

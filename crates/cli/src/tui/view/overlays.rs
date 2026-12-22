@@ -124,8 +124,9 @@ fn range(c: &mut Canvas, state: &State, hover: usize) {
     let theme = c.theme;
     let w = 26;
     let x0 = c.w - w;
-    c.clear(x0, 1, w, 9);
-    c.boxed((x0, 1, w, 9), Some("Range"), None);
+    let rows = i32::try_from(Range::ALL.len()).unwrap_or(0);
+    c.clear(x0, 1, w, rows + 4);
+    c.boxed((x0, 1, w, rows + 4), Some("Range"), None);
     for (row, range) in (0..).zip(Range::ALL) {
         let y = 2 + row;
         c.text(x0 + 4, y, range.name(), theme.text());
@@ -136,7 +137,7 @@ fn range(c: &mut Canvas, state: &State, hover: usize) {
             c.select(y, x0 + 1, x0 + w - 2);
         }
     }
-    c.text(x0 + 2, 8, "Enter applies", theme.muted());
+    c.text(x0 + 2, rows + 3, "Enter applies", theme.muted());
     clear_footer(c);
     footer(
         c,

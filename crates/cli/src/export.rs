@@ -51,6 +51,7 @@ pub fn params(
         }),
         filters: filters(agent),
         search: None,
+        order: None,
         session: None,
     }
 }
@@ -125,6 +126,7 @@ pub fn run(
         days,
         filters: filters(agent),
         search: None,
+        order: None,
         session: None,
     };
     let Some(path) = output else {

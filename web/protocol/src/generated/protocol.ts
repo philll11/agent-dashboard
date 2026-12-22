@@ -124,6 +124,10 @@ days?: Days | null, filters: Filters,
  */
 search?: string | null, 
 /**
+ * For sessions: their order; the one started last first when absent.
+ */
+order?: SessionOrder | null, 
+/**
  * For requests: only those of this session, by Claude Code's session id.
  */
 session?: string | null, };
@@ -545,6 +549,20 @@ drift?: number | null, cumulativeCost: Array<CostPoint>,
 who: Array<WhoRow>, skills: Array<Credit>, mcpTools: Array<Credit>, uncredited: Totals, };
 
 /**
+ * What a list of sessions is ordered by.
+ */
+export type SessionFigure = "started" | "duration" | "requests" | "subagents" | "tokens" | "cost";
+
+/**
+ * The order of a list of sessions; the one started last comes first where nothing else decides.
+ */
+export type SessionOrder = { by: SessionFigure, 
+/**
+ * The smallest first, rather than the largest.
+ */
+ascending: boolean, };
+
+/**
  * `session` parameters.
  */
 export type SessionParams = { 
@@ -585,13 +603,17 @@ reportedUsd?: number | null,
 drift?: number | null, };
 
 /**
- * `sessions`: one page of sessions, the one started last first.
+ * `sessions`: one page of sessions, in the order asked for.
  */
 export type SessionsPage = { 
 /**
  * Sessions that match, on every page.
  */
-total: number, rows: Array<SessionRow>, };
+total: number, 
+/**
+ * The sessions that match, added up.
+ */
+totals: Totals, rows: Array<SessionRow>, };
 
 /**
  * `sessions` parameters.
@@ -600,7 +622,11 @@ export type SessionsParams = { days: Days, filters: Filters,
 /**
  * Words that the session's title, id, project and folders contain between them, in any case.
  */
-search?: string | null, offset: number, limit: number, };
+search?: string | null, 
+/**
+ * The one started last first when absent.
+ */
+order?: SessionOrder | null, offset: number, limit: number, };
 
 /**
  * `settings`: the settings every surface shares.

@@ -33,7 +33,7 @@ import {
   useFilters,
   useExportScope,
   useProvenance,
-  useRangeText,
+  useRange,
   useSeries,
 } from "./common";
 import { ExportMenu } from "../exports";
@@ -43,14 +43,14 @@ import { unpriced } from "./Sessions";
 export function Models() {
   const days = useDays();
   const filters = useFilters();
-  const rangeText = useRangeText();
+  const range = useRange();
   const overview = useRequest("overview", { days, filters: { ...filters, model: null } }).data;
   const models = overview?.models ?? [];
   const byAgent = useByAgent(days, { ...filters, model: null });
   const provenance = useProvenance(overview?.totals);
   const summary = overview
     ? `${grouped(models.length)} ${models.length === 1 ? "model" : "models"} ${
-        rangeText === "today" ? "today" : `in the ${rangeText}`
+        range.phrase
       } · ${money(overview.totals.cost.total)} ${COST_WORDS[provenance]}`
     : undefined;
   const exportScope = useExportScope(models.length, "model", "models");
@@ -78,7 +78,7 @@ function DailyLines({ byAgent }: { byAgent: AgentOverview[] | undefined }) {
   const status = useStatus();
   const days = useDays();
   const filters = useFilters();
-  const rangeText = useRangeText();
+  const range = useRange();
   const series = useSeries();
   const [asTable, setAsTable] = useState(false);
   const overview = useRequest("overview", { days, filters: { ...filters, model: null } }).data;
@@ -113,13 +113,13 @@ function DailyLines({ byAgent }: { byAgent: AgentOverview[] | undefined }) {
         ]
       : [],
   );
-  const label = `${chart.series.length === 1 ? "A line" : `${String(chart.series.length)} lines`} of ${name.toLowerCase()} per ${per}, ${rangeText}: ${chart.series
+  const label = `${chart.series.length === 1 ? "A line" : `${String(chart.series.length)} lines`} of ${name.toLowerCase()} per ${per}, ${range.text}: ${chart.series
     .map((item) => `${item.name} ${money(item.total)}`)
     .join(", ")}.`;
   return (
     <Panel
       title={`${name} per ${per}, by ${by}`}
-      subtitle={`${costSource(provenance)} · ${rangeText}`}
+      subtitle={`${costSource(provenance)} · ${range.text}`}
       actions={
         <button
           type="button"
@@ -284,13 +284,13 @@ function TokensAndCost({
   provenance: CostProvenance;
   byAgent: AgentOverview[] | undefined;
 }) {
-  const rangeText = useRangeText();
+  const range = useRange();
   const series = useSeries();
   // Only Copilot's session files record reasoning tokens, which the output tokens already count.
   const reasoning = models.some((row) => row.totals.reasoningTokens > 0);
   const prompts = models.reduce((sum, row) => sum + row.totals.perPromptRequests, 0);
   return (
-    <Panel title="Tokens and cost" aside={`· ${rangeText}`}>
+    <Panel title="Tokens and cost" aside={`· ${range.text}`}>
       <TableScroll label="Tokens and cost">
         <table className="data wider">
           <thead>

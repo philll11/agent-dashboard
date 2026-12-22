@@ -19,20 +19,13 @@ import { useHost, useStatus } from "../context";
 import { useRequest } from "../data";
 import { compact, dayLabel, duration, grouped, local, money, percent } from "../format";
 import { seriesFill } from "../models";
+import { tokensOf } from "../projects";
 import { ChartIcon, Copy, Folder, TableIcon } from "../ui/icons";
 import { Panel, Pause, Problem, Tile, TableScroll } from "../ui/panels";
 import { useNow } from "../ui/time";
 import { useView } from "../view";
 import { ExportMenu } from "../exports";
-import {
-  cacheShare,
-  costText,
-  NotRecorded,
-  onlyPrompts,
-  promptsNote,
-  tokensOf,
-  useSeries,
-} from "./common";
+import { cacheShare, costText, NotRecorded, onlyPrompts, promptsNote, useSeries } from "./common";
 import { isRunning, placeOf } from "../sessions";
 import { OwnFigure, unpriced } from "./Sessions";
 

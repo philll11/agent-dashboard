@@ -124,6 +124,7 @@ fn export_of(dataset: Dataset, format: ExportFormat) -> ExportParams {
         days: None,
         filters: Filters::default(),
         search: None,
+        order: None,
         session: None,
     }
 }

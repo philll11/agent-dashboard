@@ -11,7 +11,7 @@ expression: shown(&state)
  6 ││   website                 28     $43.72   ▃▃▂▆▃▇▅▆▃▃█▆█▄▇▃▄▄▅▄▅▅▄▃▆▅▆▇▆▃                         ││
  7 ││   infra                   22     $34.98   ▃▄▂▅▅▄▇▅▃▃▆█▅▆▆▃▄▄▅▅▅█▃▄▅▆▇▅█▂                         ││
  8 ││   notes                    9     $14.57   ▃▃▃▄▄▇▅▄▃▃▅▆█▅▄▄▃▄▄▆▄▅▄▃▄▅▆▄▆▃                         ││
- 9 ││   Other projects          18     $23.32   ▃▃▃▅▅▆▆▆▄▄█▇▇▆▇▄▃▄▄▆▅▇▄▃▆▇▇▇▆▃                         ││
+ 9 ││   Other projects ►        18     $23.32   ▃▃▃▅▅▆▆▆▄▄█▇▇▆▇▄▃▄▄▆▅▇▄▃▆▇▇▇▆▃                         ││
 10 ││   Total                  214    $291.46                                                          ││
 11 ││                                                                                                  ││
 12 │└──────────────────────────────────────────────────────────────────────────────────────────────────┘│
@@ -43,7 +43,7 @@ styles
  6 │d   jjjjjjj                 jj     aaaaaa   kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk                         d│
  7 │d   jjjjj                   jj     aaaaaa   kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk                         d│
  8 │d   jjjjj                    j     aaaaaa   kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk                         d│
- 9 │d   bbbbbbbbbbbbbb          jj     aaaaaa   kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk                         d│
+ 9 │d   bbbbbbbbbbbbbbbb        jj     aaaaaa   kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk                         d│
 10 │d   aaaaa                  jjj    aaaaaaa                                                          d│
 11 │d                                                                                                  d│
 12 │dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd│
