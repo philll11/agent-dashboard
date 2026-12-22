@@ -1772,6 +1772,15 @@ a:hover {
   color: var(--muted);
 }
 
+/* A name that keeps to one line while its column has the room, and breaks anywhere rather than run
+   into the next column. */
+.session-project .whole {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
 .model-swatches {
   display: inline-flex;
   gap: 4px;
@@ -2047,6 +2056,11 @@ a:hover {
 
 .data.projects thead th:first-child {
   width: 25%;
+}
+
+/* A long name or folder takes more lines rather than push the figures out of view. */
+.data.projects .project-link {
+  overflow-wrap: anywhere;
 }
 
 .data.projects tbody th,

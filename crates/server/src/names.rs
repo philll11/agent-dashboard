@@ -4,26 +4,28 @@ use std::collections::HashMap;
 
 use agent_dashboard_core::agent::{Agent, Plan};
 use agent_dashboard_core::history::{History, ProjectKey, StoredProject};
+use agent_dashboard_core::worktree::capital_drive;
 
 use crate::app::App;
 use crate::protocol::{Project, Worktree};
 
-/// What reports call the history's projects, and which of its folders are git worktrees.
+/// What reports call the history's projects, and which project each of its folders counts with.
 #[derive(Debug, Clone, Default)]
 pub struct Names {
     projects: HashMap<ProjectKey, Project>,
-    /// Each git worktree by the project of its own folder, whose sessions count with another.
-    worktrees: HashMap<ProjectKey, OwnFolder>,
+    /// The folders whose sessions count with another project, by the project of their own.
+    joined: HashMap<ProjectKey, OwnFolder>,
 }
 
-/// A git worktree's own folder.
+/// A folder whose sessions count with another project.
 #[derive(Debug, Clone)]
 struct OwnFolder {
     /// The folder that holds its transcripts.
     id: String,
     /// The project it counts with.
-    repository: ProjectKey,
-    worktree: Worktree,
+    counts_with: ProjectKey,
+    /// The git worktree it is; none for the project's own folder under a small drive letter.
+    worktree: Option<Worktree>,
 }
 
 impl Names {
@@ -35,41 +37,45 @@ impl Names {
     }
 
     fn of_projects(stored: Vec<StoredProject>) -> Self {
-        let (own, worktrees): (Vec<_>, Vec<_>) = stored
+        let (own, joined): (Vec<_>, Vec<_>) = stored
             .into_iter()
-            .partition(|project| project.repository.is_none());
+            .partition(|project| project.counts_with.is_none());
         let names = short_names(
             &own.iter()
                 .map(|project| project.path.as_deref())
                 .collect::<Vec<_>>(),
         );
-        Self {
-            projects: own
-                .into_iter()
-                .zip(names)
-                .map(|(project, name)| {
-                    let id = project.transcript_folder;
-                    let name = name.unwrap_or_else(|| id.clone());
-                    let path = project.path;
-                    (project.key, Project { id, name, path })
-                })
-                .collect(),
-            worktrees: worktrees
-                .into_iter()
-                .filter_map(|project| {
-                    let path = project.path.unwrap_or_default();
-                    let own = OwnFolder {
-                        id: project.transcript_folder,
-                        repository: project.repository?,
-                        worktree: Worktree {
-                            name: worktree_name(&path),
-                            path,
-                        },
-                    };
-                    Some((project.key, own))
-                })
-                .collect(),
-        }
+        let projects: HashMap<ProjectKey, Project> = own
+            .into_iter()
+            .zip(names)
+            .map(|(project, name)| {
+                let id = project.transcript_folder;
+                let name = name.unwrap_or_else(|| id.clone());
+                let path = project.path;
+                (project.key, Project { id, name, path })
+            })
+            .collect();
+        let joined = joined
+            .into_iter()
+            .filter_map(|project| {
+                let counts_with = project.counts_with?;
+                let path = project.path.unwrap_or_default();
+                let path = capital_drive(&path).unwrap_or(path);
+                let whole = projects
+                    .get(&counts_with)
+                    .and_then(|with| with.path.as_deref());
+                let own = OwnFolder {
+                    id: project.transcript_folder,
+                    counts_with,
+                    worktree: (whole != Some(path.as_str())).then(|| Worktree {
+                        name: worktree_name(&path),
+                        path,
+                    }),
+                };
+                Some((project.key, own))
+            })
+            .collect();
+        Self { projects, joined }
     }
 
     /// The project with `key`; an unnamed one for a project the history does not hold.
@@ -92,7 +98,7 @@ impl Names {
         self.projects.values()
     }
 
-    /// The project with `id`, or the one a git worktree with that id counts with.
+    /// The project with `id`, or the one that a folder with that id counts with.
     #[must_use]
     pub fn with_id(&self, id: &str) -> Option<ProjectKey> {
         self.projects
@@ -100,23 +106,23 @@ impl Names {
             .find(|(_, project)| project.id == id)
             .map(|(key, _)| *key)
             .or_else(|| {
-                self.worktrees
+                self.joined
                     .values()
                     .find(|own| own.id == id)
-                    .map(|own| own.repository)
+                    .map(|own| own.counts_with)
             })
     }
 
-    /// The git worktree that `folder`, the project of a session's own folder, is.
+    /// The git worktree that `folder`, the project of a session's own folder, is, if it is one.
     #[must_use]
     pub fn worktree(&self, folder: ProjectKey) -> Option<&Worktree> {
-        self.worktrees.get(&folder).map(|own| &own.worktree)
+        self.joined.get(&folder)?.worktree.as_ref()
     }
 
     /// The folder that holds the transcripts of the sessions that ran in `folder`.
     #[must_use]
     pub fn transcript_folder(&self, folder: ProjectKey) -> &str {
-        self.worktrees
+        self.joined
             .get(&folder)
             .map(|own| own.id.as_str())
             .or_else(|| {
@@ -144,7 +150,9 @@ fn worktree_name(path: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Each folder's last part, with as many parts before it as tell it apart from the others.
+/// Each folder's last part, with as many parts before it as tell it apart from the others. Two
+/// projects of one folder, such as before and after a move, are named alike, since no part can
+/// tell them apart.
 fn short_names(paths: &[Option<&str>]) -> Vec<Option<String>> {
     let parts: Vec<Vec<&str>> = paths
         .iter()
@@ -166,7 +174,7 @@ fn short_names(paths: &[Option<&str>]) -> Vec<Option<String>> {
             let mut count = 1;
             while count < own.len()
                 && parts.iter().enumerate().any(|(other, theirs)| {
-                    other != index && theirs.get(..count) == own.get(..count)
+                    other != index && theirs != own && theirs.get(..count) == own.get(..count)
                 })
             {
                 count += 1;
@@ -228,7 +236,9 @@ fn model_name_from<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::{model_name_from, short_names, worktree_name};
+    use agent_dashboard_core::history::History;
+
+    use super::{Names, model_name_from, short_names, worktree_name};
 
     fn priced(id: &str) -> Option<&'static str> {
         (id == "claude-opus-5-5").then_some("Claude Opus 5.5")
@@ -254,6 +264,32 @@ mod tests {
             model_name_from(priced, Some("Claude Opus 6"), "claude-opus-6"),
             "Opus 6"
         );
+    }
+
+    #[test]
+    fn a_folder_under_a_small_drive_letter_is_the_project_itself_and_no_worktree() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut history = History::open(&dir.path().join("history.sqlite")).unwrap();
+        let [app, small, fix] = history
+            .write(|w| {
+                let app = w.project("C--code-app", Some(r"C:\code\app"))?;
+                let small = w.project("c--code-app", Some(r"c:\code\app"))?;
+                let fix = w.project("c--worktrees-fix", Some(r"c:\code\.worktrees\fix"))?;
+                w.project("C--old-app", Some(r"C:\old\app"))?;
+                w.project_checked(small, Some(app))?;
+                w.project_checked(fix, Some(app))?;
+                Ok([app, small, fix])
+            })
+            .unwrap();
+        let names = Names::of(&history);
+        assert_eq!(names.projects().count(), 2);
+        assert_eq!(names.name(app), "code/app");
+        assert_eq!(names.with_id("c--code-app"), Some(app));
+        assert_eq!(names.transcript_folder(small), "c--code-app");
+        assert_eq!(names.worktree(small), None);
+        let worktree = names.worktree(fix).expect("it is a worktree");
+        assert_eq!(worktree.name, "fix");
+        assert_eq!(worktree.path, r"C:\code\.worktrees\fix");
     }
 
     #[test]
@@ -292,14 +328,15 @@ mod tests {
     }
 
     #[test]
-    fn the_same_folder_twice_keeps_its_whole_path() {
-        let names = short_names(&[Some(r"C:\code\app"), Some(r"C:\code\app")]);
+    fn the_same_folder_twice_is_named_as_it_is_once() {
+        let names = short_names(&[
+            Some(r"C:\code\app"),
+            Some(r"C:\code\app"),
+            Some(r"C:\old\app"),
+        ]);
         assert_eq!(
             names,
-            [
-                Some("C:/code/app".to_owned()),
-                Some("C:/code/app".to_owned())
-            ]
+            ["code/app", "code/app", "old/app"].map(|name| Some(name.to_owned()))
         );
     }
 }

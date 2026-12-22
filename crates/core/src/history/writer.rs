@@ -182,14 +182,15 @@ impl<'conn> Writer<'conn> {
     }
 
     /// The project whose working folder is `path`, if the history holds one; on Windows, whose
-    /// folders ignore case, in any case.
+    /// folders ignore case, in any case, though one spelled as `path` is comes first.
     ///
     /// # Errors
     ///
     /// SQLite errors.
     pub fn project_with_path(&mut self, path: &str) -> Result<Option<ProjectKey>, HistoryError> {
         let sql = if cfg!(windows) {
-            "SELECT id FROM projects WHERE path = ?1 COLLATE NOCASE ORDER BY id LIMIT 1"
+            "SELECT id FROM projects WHERE path = ?1 COLLATE NOCASE
+             ORDER BY path = ?1 DESC, id LIMIT 1"
         } else {
             "SELECT id FROM projects WHERE path = ?1 ORDER BY id LIMIT 1"
         };
@@ -201,8 +202,8 @@ impl<'conn> Writer<'conn> {
         Ok(id.map(ProjectKey))
     }
 
-    /// Records that `project`'s working folder has been looked at, and the repository's project
-    /// it counts with when it is in a worktree.
+    /// Records that `project`'s working folder has been looked at, and the project it counts with
+    /// when it stands for another's folder.
     ///
     /// What counts with a project always counts with one that counts with no other, so that
     /// reading the history takes one step.
@@ -213,24 +214,24 @@ impl<'conn> Writer<'conn> {
     pub fn project_checked(
         &mut self,
         project: ProjectKey,
-        repository: Option<ProjectKey>,
+        with: Option<ProjectKey>,
     ) -> Result<(), HistoryError> {
         self.tx
-            .prepare_cached("UPDATE projects SET worktree_checked = 1 WHERE id = ?1")?
+            .prepare_cached("UPDATE projects SET folder_checked = 1 WHERE id = ?1")?
             .execute([project.0])?;
-        let Some(repository) = repository else {
+        let Some(with) = with else {
             return Ok(());
         };
-        let repository: i64 = self
+        let with: i64 = self
             .tx
-            .prepare_cached("SELECT coalesce(repository, id) FROM projects WHERE id = ?1")?
-            .query_row([repository.0], |row| row.get(0))?;
-        if repository != project.0 {
+            .prepare_cached("SELECT coalesce(counts_with, id) FROM projects WHERE id = ?1")?
+            .query_row([with.0], |row| row.get(0))?;
+        if with != project.0 {
             self.tx
                 .prepare_cached(
-                    "UPDATE projects SET repository = ?2 WHERE id = ?1 OR repository = ?1",
+                    "UPDATE projects SET counts_with = ?2 WHERE id = ?1 OR counts_with = ?1",
                 )?
-                .execute([project.0, repository])?;
+                .execute([project.0, with])?;
         }
         Ok(())
     }

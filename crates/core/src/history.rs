@@ -236,7 +236,7 @@ impl History {
     /// SQLite errors.
     pub fn counts(&self) -> Result<Counts, HistoryError> {
         let counts = self.conn.query_row(
-            "SELECT (SELECT count(*) FROM projects WHERE repository IS NULL), (SELECT count(*) FROM sessions), \
+            "SELECT (SELECT count(*) FROM projects WHERE counts_with IS NULL), (SELECT count(*) FROM sessions), \
              (SELECT count(*) FROM requests)",
             [],
             |row| {

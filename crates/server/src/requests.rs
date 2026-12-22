@@ -997,6 +997,8 @@ pub(crate) fn worktrees(names: &Names, folders: &BTreeSet<ProjectKey>) -> Vec<Wo
         .filter_map(|folder| names.worktree(*folder).cloned())
         .collect();
     found.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.path.cmp(&b.path)));
+    // Two spellings of a worktree's folder are one worktree.
+    found.dedup();
     found
 }
 

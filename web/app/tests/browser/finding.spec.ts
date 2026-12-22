@@ -245,6 +245,34 @@ test("last month and custom dates are in every section", async ({ dashboard, pag
   }
 });
 
+test("a long name stays within its column", async ({ dashboard, page }) => {
+  await dashboard.open({ theme: "desktop-dark", scenario: "long-names" });
+  for (const [section, name] of [
+    ["Projects", ".project-title"],
+    ["Sessions", ".session-project"],
+  ] as const) {
+    await dashboard.section(section);
+    const long = page
+      .locator(`tbody th ${name}`)
+      .filter({ hasText: "GatewayForEveryCustomer" })
+      .first();
+    await expect(long).toBeVisible();
+    await dashboard.settled();
+    const over = await long.evaluate((element) => {
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      const cell = element.closest("th");
+      const scroller = element.closest("table")?.parentElement;
+      return {
+        column: text.getBoundingClientRect().right - (cell?.getBoundingClientRect().right ?? 0),
+        table: (scroller?.scrollWidth ?? 0) - (scroller?.clientWidth ?? 0),
+      };
+    });
+    expect(over.column, `${section}: past the column`).toBeLessThanOrEqual(0);
+    expect(over.table, `${section}: wider than the page`).toBeLessThanOrEqual(0);
+  }
+});
+
 test("the Overview's projects open where they are shown whole", async ({ dashboard, page }) => {
   await dashboard.open();
   const top = page.getByRole("region", { name: "Claude Code's top projects" });

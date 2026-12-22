@@ -19,11 +19,31 @@ const LONGEST_FILE: u64 = 64 * 1024;
 /// How many worktrees kept inside one another are followed.
 const DEEPEST: usize = 4;
 
+/// The folder whose project the sessions of `folder` count with, when that is not `folder` itself:
+/// the main checkout's for a git worktree, and always with a capital drive letter, since `c:\code`
+/// and `C:\code` are one folder on Windows and an agent may record either.
+#[must_use]
+pub fn counts_with(folder: &str) -> Option<String> {
+    let main = main_checkout(folder);
+    capital_drive(main.as_deref().unwrap_or(folder)).or(main)
+}
+
+/// `folder` with a capital drive letter, when it has a small one.
+#[must_use]
+pub fn capital_drive(folder: &str) -> Option<String> {
+    match folder.as_bytes() {
+        [drive @ b'a'..=b'z', b':', b'\\' | b'/', ..] => {
+            let drive = char::from(drive.to_ascii_uppercase());
+            Some(format!("{drive}{}", &folder[1..]))
+        }
+        _ => None,
+    }
+}
+
 /// The folder of the main checkout that `folder` stands for, when `folder` is in a git worktree:
 /// the repository's own folder, or the same folder inside it. `None` for a folder that is in no
 /// worktree, or whose repository cannot be told.
-#[must_use]
-pub fn main_checkout(folder: &str) -> Option<String> {
+fn main_checkout(folder: &str) -> Option<String> {
     let mut found = None;
     for _ in 0..DEEPEST {
         let from = found.as_deref().unwrap_or(folder);
@@ -171,7 +191,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use super::main_checkout;
+    use super::{counts_with, main_checkout};
 
     /// A folder with a repository `app` in it, as `git init` leaves it.
     struct Folder {
@@ -210,6 +230,22 @@ mod tests {
 
     fn main_of(folder: &Path) -> Option<PathBuf> {
         main_checkout(folder.to_str().unwrap()).map(PathBuf::from)
+    }
+
+    #[test]
+    fn a_folder_counts_with_the_one_of_a_capital_drive_letter() {
+        for (folder, with) in [
+            (r"c:\code\app", Some(r"C:\code\app")),
+            ("c:/code/app", Some("C:/code/app")),
+            (r"C:\code\app", None),
+            ("/home/ada/code", None),
+            ("c:relative", None),
+            ("", None),
+            (r"c:\code\app\.claude\worktrees\fix", Some(r"C:\code\app")),
+            (r"C:\code\app\.claude\worktrees\fix", Some(r"C:\code\app")),
+        ] {
+            assert_eq!(counts_with(folder).as_deref(), with, "{folder}");
+        }
     }
 
     #[test]

@@ -218,7 +218,7 @@ fn read_once(
     // even when nothing new was there.
     notify(client, "ingest/progress", Progress { done: total, total });
     if let Some(report) = report {
-        if report.worktrees_found > 0 {
+        if report.projects_joined > 0 {
             // Requests of any day may count with another project.
             notify(client, "history/changed", HistoryChanged { days: None });
         } else if report.requests_changed > announced {
@@ -255,7 +255,8 @@ struct Marks {
     limits: Option<i64>,
     endpoint: (Option<i64>, Option<&'static str>),
     requests: (u64, u64, Option<i64>),
-    /// The projects and the git worktrees among them, which decide what a request counts with.
+    /// The projects, and those among them that count with another, which decide what a request
+    /// counts with.
     projects: (u64, u64),
     /// A fingerprint of the shared settings.
     settings: u64,
@@ -382,7 +383,7 @@ fn read_marks(history: &History, now_ms: i64) -> Option<Marks> {
             endpoint.outcome.map(usage_endpoint::Outcome::as_str),
         ),
         requests: history.recent_requests(now_ms - RECENT_MS).ok()?,
-        projects: history.worktree_counts().ok()?,
+        projects: history.project_counts().ok()?,
     })
 }
 

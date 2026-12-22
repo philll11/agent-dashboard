@@ -263,11 +263,11 @@ function Row({
             {running && <Pill tone="accent">Running</Pill>}
           </span>
           <span className="mono session-project">
-            <span className="nowrap">{row.project.name}</span>
+            <span className="whole">{row.project.name}</span>
             {row.worktree && (
               <>
                 {" · "}
-                <span className="nowrap">{row.worktree.name}</span>
+                <span className="whole">{row.worktree.name}</span>
               </>
             )}
           </span>

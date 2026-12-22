@@ -3,7 +3,7 @@
 // projects by name, folder or git worktree, any figure sorts them, and the small ones open from a
 // row that adds them up.
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import type { ProjectRow } from "@agent-dashboard/protocol";
 
@@ -343,6 +343,16 @@ function Project({
   );
 }
 
+/** A path that breaks after a separator where its column has no room for all of it. */
+function Path({ children }: { children: string }) {
+  return (children.match(/[^\\/]+[\\/]*|[\\/]+/g) ?? []).map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
+}
+
 /** A project's working folder, and how many git worktrees its sessions ran in. */
 function Folders({ row }: { row: ProjectRow }) {
   const { path } = row.project;
@@ -350,7 +360,7 @@ function Folders({ row }: { row: ProjectRow }) {
   if (!path && count === 0) return null;
   return (
     <span className="mono project-path">
-      {path && shortPath(path)}
+      {path && <Path>{shortPath(path)}</Path>}
       {path && count > 0 && " · "}
       {count > 0 && (
         <span className="nowrap">

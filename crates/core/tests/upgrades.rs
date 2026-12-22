@@ -212,8 +212,8 @@ const ROWS: &[(u32, &str)] = &[
     ),
     (
         8,
-        "UPDATE projects SET worktree_checked = 1;
-         INSERT INTO projects (id, transcript_folder, path, repository, worktree_checked)
+        "UPDATE projects SET folder_checked = 1;
+         INSERT INTO projects (id, transcript_folder, path, counts_with, folder_checked)
          VALUES (3, 'C--code-app--worktrees-fix', 'C:\\code\\app\\.worktrees\\fix', 1, 1)",
     ),
     (8, "UPDATE sessions SET project = 3 WHERE id = 4"),

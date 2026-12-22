@@ -83,8 +83,9 @@ pub struct StoredProject {
     pub transcript_folder: String,
     /// The working folder, once a transcript has named it.
     pub path: Option<String>,
-    /// For a git worktree, the repository's project, which it counts with.
-    pub repository: Option<ProjectKey>,
+    /// The project its sessions count with, when it stands for another's folder, as a git
+    /// worktree's does for its repository's.
+    pub counts_with: Option<ProjectKey>,
 }
 
 /// A message id the history holds.
@@ -122,7 +123,7 @@ pub struct StoredReportedCost {
 macro_rules! request_columns {
     () => {
         concat!(
-            "requests.session, coalesce(projects.repository, projects.id), subagent_id, timestamp_ms, model, input_tokens,
+            "requests.session, coalesce(projects.counts_with, projects.id), subagent_id, timestamp_ms, model, input_tokens,
              output_tokens, cache_read_tokens, cache_write_5m_tokens, cache_write_1h_tokens,
              web_search_requests, speed, inference_geo, skill, mcp_server, mcp_tool, entrypoint,
              claude_code_version, web_fetch_requests, ",
@@ -214,7 +215,7 @@ fn to_the_end(
 macro_rules! session_columns {
     () => {
         concat!(
-            "sessions.id, session_id, coalesce(projects.repository, projects.id),
+            "sessions.id, session_id, coalesce(projects.counts_with, projects.id),
              coalesce(custom_title, ai_title), ",
             session_agent!(),
             ", projects.id"
@@ -467,7 +468,7 @@ impl History {
             .flatten())
     }
 
-    /// Every project the history holds, git worktrees' included.
+    /// Every project the history holds, those that count with another included.
     ///
     /// # Errors
     ///
@@ -475,47 +476,49 @@ impl History {
     pub fn projects(&self) -> Result<Vec<StoredProject>, HistoryError> {
         let mut statement = self
             .conn
-            .prepare_cached("SELECT id, transcript_folder, path, repository FROM projects")?;
+            .prepare_cached("SELECT id, transcript_folder, path, counts_with FROM projects")?;
         let projects = statement
             .query_map([], |row| {
                 Ok(StoredProject {
                     key: ProjectKey(row.get(0)?),
                     transcript_folder: row.get(1)?,
                     path: row.get(2)?,
-                    repository: row.get::<_, Option<i64>>(3)?.map(ProjectKey),
+                    counts_with: row.get::<_, Option<i64>>(3)?.map(ProjectKey),
                 })
             })?
             .collect::<Result<_, _>>()?;
         Ok(projects)
     }
 
-    /// How many projects the history holds, and how many of them are git worktrees: together
-    /// they change when requests come to count with another project.
+    /// How many projects the history holds, and how many of them count with another: together they
+    /// change when requests come to count with another project.
     ///
     /// # Errors
     ///
     /// SQLite errors.
-    pub fn worktree_counts(&self) -> Result<(u64, u64), HistoryError> {
+    pub fn project_counts(&self) -> Result<(u64, u64), HistoryError> {
         Ok(self
             .conn
-            .prepare_cached("SELECT count(*), count(repository) FROM projects")?
+            .prepare_cached("SELECT count(*), count(counts_with) FROM projects")?
             .query_row([], |row| Ok((row.get(0)?, row.get(1)?)))?)
     }
 
-    /// The projects whose working folder has not been looked at for a git worktree, with that
-    /// folder.
+    /// The projects whose working folder has not been looked at for the project it counts with,
+    /// each with the folder that holds its transcripts and that working folder.
     ///
     /// # Errors
     ///
     /// SQLite errors.
-    pub fn unchecked_projects(&self) -> Result<Vec<(ProjectKey, String)>, HistoryError> {
+    pub fn unchecked_projects(&self) -> Result<Vec<(ProjectKey, String, String)>, HistoryError> {
         Ok(self
             .conn
             .prepare_cached(
-                "SELECT id, path FROM projects
-                 WHERE worktree_checked = 0 AND path IS NOT NULL ORDER BY id",
+                "SELECT id, transcript_folder, path FROM projects
+                 WHERE folder_checked = 0 AND path IS NOT NULL ORDER BY id",
             )?
-            .query_map([], |row| Ok((ProjectKey(row.get(0)?), row.get(1)?)))?
+            .query_map([], |row| {
+                Ok((ProjectKey(row.get(0)?), row.get(1)?, row.get(2)?))
+            })?
             .collect::<Result<_, _>>()?)
     }
 
