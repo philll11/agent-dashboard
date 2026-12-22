@@ -203,7 +203,7 @@
     - paragraph: /VS Code's chat session files record a prompt's output tokens and charge alone, so the input and cache tokens leave out \d+ prompts\./
   - region "Prices used · US dollars per million tokens":
     - heading "Prices used · US dollars per million tokens" [level=2]
-    - text: /Price table of \d+ October \d+, from Anthropic's pricing page/
+    - text: /Price table of \d+ December \d+, from Anthropic's pricing page/
     - table:
       - rowgroup:
         - row "Model Input Output Cache write, 5 min Cache write, 1 h Cache read":

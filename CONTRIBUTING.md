@@ -193,6 +193,8 @@ The table on `main` reaches every installed version whose daily price check is o
 Those versions use it only if it keeps every model and period their own table has and was checked no earlier, so a correction to a period that is in a release reaches people only with a new release.
 `format` names the table's shape: raise it only for a change that an older version would misread, such as a new field, and that version then says it needs updating rather than using the table.
 The export goldens in `crates/cli/tests/goldens` carry the table's date and prices; `UPDATE_GOLDENS=1 cargo test -p agent-dashboard --test export` writes them again, and Git keeps them byte for byte.
+The CLI's other tests take the date from `PRICE_TABLE` and `PRICE_TABLE_DAY` in `crates/cli/tests/common/mod.rs`.
+The web dashboard's accessibility snapshots name the date's month, and its screenshots show the date, so make those again as [Web dashboard](#web-dashboard) says.
 
 ## Performance
 

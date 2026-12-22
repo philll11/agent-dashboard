@@ -14,7 +14,7 @@ use std::path::Path;
 use predicates::str::contains;
 use serde_json::{Value, json};
 
-use common::{Fixture, request};
+use common::{Fixture, PRICE_TABLE, request};
 
 const QUOTES: &str = "Fix \"quotes\", commas";
 const FORMULA: &str = "=HYPERLINK(\"http://example.com\")";
@@ -644,7 +644,7 @@ fn the_report_json_nests_tokens_and_cost_and_adds_up_to_the_same_requests() {
             );
             assert!(cost["usd"].is_number(), "{command}: {row}");
             assert_eq!(cost["provenance"], "estimate");
-            assert_eq!(cost["price_table"], "2026-10-10");
+            assert_eq!(cost["price_table"], PRICE_TABLE);
         }
     }
 }
