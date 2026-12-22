@@ -17,7 +17,12 @@ allowBuilds:
 # @vscode/test-cli runs mocha 11, whose ranges for diff and serialize-javascript stop below the
 # releases that fix their advisories; mocha 12 asks for those majors itself. Drop both entries once
 # @vscode/test-cli moves to mocha 12.
+# ESLint, mocha, c8, vsce and @vscode/test-cli ask for majors of glob and minimatch that have no
+# release fixing their advisories. Drop an entry once `pnpm install` without it brings back no
+# version below its range.
 overrides:
-  "@types/node": 24.19.0
+  "@types/node": 24.19.4
   "mocha@11>diff": ^8.0.4
   "mocha@11>serialize-javascript": ^7.1.3
+  "glob@<14.0.6": ^14.0.6
+  "minimatch@<11.0.8": ^11.0.8

@@ -94,8 +94,8 @@ docker run --rm --ipc=host -v "$PWD":/work -w /work/web/app \
   -v agent-dashboard-desktop-modules:/work/apps/desktop/node_modules \
   -v agent-dashboard-pnpm-store:/pnpm-store \
   -e AGENT_DASHBOARD_BIN=/work/target/linux/debug/agent-dashboard \
-  mcr.microsoft.com/playwright:v1.63.0-noble \
-  bash -c "corepack enable && pnpm install --frozen-lockfile --store-dir /pnpm-store && pnpm browser --update-snapshots=changed"
+  mcr.microsoft.com/playwright:v1.64.1-noble \
+  bash -c "npm install --global pnpm@12.5.1 && pnpm install --frozen-lockfile --store-dir /pnpm-store && pnpm browser --update-snapshots=changed"
 ```
 
 The volumes keep the container's Linux packages and its package store apart from your own.
@@ -121,7 +121,7 @@ The tests:
 - `pnpm --filter agent-dashboard test` checks what the status bar and the sidebar show, with Vitest.
 - `pnpm --filter agent-dashboard test:integration` runs the extension in VS Code over the browser tests' generated folders of Claude Code, Copilot CLI and VS Code.
   It downloads the latest VS Code; set `VSCODE_VERSION=1.126.0` for the oldest the extension supports, or `VSCODE_PATH` to the program of a VS Code you have installed.
-- The end-to-end tests install a package of the extension into VS Code 1.137, the newest that ExTester drives, open the project whose session is running, look at the status bar, the sidebar and inside the dashboard in its tab and in the panel, and export the sessions it lists, leaving screenshots of the tab and the panel in each default theme in `screenshots` in the folder `E2E_STORAGE` names, or in `agent-dashboard-e2e` in your system's temporary folder:
+- The end-to-end tests install a package of the extension into VS Code 1.149, the newest that ExTester drives, open the project whose session is running, look at the status bar, the sidebar and inside the dashboard in its tab and in the panel, and export the sessions it lists, leaving screenshots of the tab and the panel in each default theme in `screenshots` in the folder `E2E_STORAGE` names, or in `agent-dashboard-e2e` in your system's temporary folder:
 
   ```sh
   node apps/vscode/scripts/package.mjs --target win32-x64 --program target/debug/agent-dashboard.exe --out apps/vscode/agent-dashboard.vsix
