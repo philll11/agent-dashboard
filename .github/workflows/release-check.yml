@@ -152,7 +152,8 @@ jobs:
           echo "APP_FILE=$here/$(ls agent-dashboard-desktop-*)" >> "$GITHUB_ENV"
           # The program the tests read their synthetic Claude Code folder with.
           if [ -f "agent-dashboard-$PROGRAM.zip" ]; then
-            unzip -o -q "agent-dashboard-$PROGRAM.zip" agent-dashboard.exe
+            # Windows' own tar reads a zip; Git Bash's does not, and unzip is not on every image.
+            "$SYSTEMROOT/System32/tar.exe" -xf "agent-dashboard-$PROGRAM.zip" agent-dashboard.exe
             echo "AGENT_DASHBOARD_BIN=$here/agent-dashboard.exe" >> "$GITHUB_ENV"
           else
             tar -xJf "agent-dashboard-$PROGRAM.tar.xz" --strip-components 1 "agent-dashboard-$PROGRAM/agent-dashboard"
@@ -256,7 +257,8 @@ jobs:
           echo "VSIX=$here/agent-dashboard-$TARGET-$version.vsix" >> "$GITHUB_ENV"
           # The program the tests read their synthetic Claude Code folder with.
           if [ -f "agent-dashboard-$PROGRAM.zip" ]; then
-            unzip -o -q "agent-dashboard-$PROGRAM.zip" agent-dashboard.exe
+            # Windows' own tar reads a zip; Git Bash's does not, and unzip is not on every image.
+            "$SYSTEMROOT/System32/tar.exe" -xf "agent-dashboard-$PROGRAM.zip" agent-dashboard.exe
             echo "AGENT_DASHBOARD_BIN=$here/agent-dashboard.exe" >> "$GITHUB_ENV"
           else
             tar -xJf "agent-dashboard-$PROGRAM.tar.xz" --strip-components 1 "agent-dashboard-$PROGRAM/agent-dashboard"
