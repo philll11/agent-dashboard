@@ -55,7 +55,7 @@
   - region "Prices":
     - heading "Prices" [level=2]
     - term: Price table
-    - definition: /\d+ October \d+, from Anthropic's pricing page/
+    - definition: /\d+ December \d+, from Anthropic's pricing page/
     - term: Check
     - definition: /Within 0\.4% of Claude Code's own session costs, over \d+ sessions/
     - text: Check for a newer price table once a day Downloads it from this project's repository on GitHub, at most once a day.

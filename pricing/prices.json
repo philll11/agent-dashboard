@@ -1,10 +1,30 @@
 {
   "format": 1,
   "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-  "checked": "2026-10-10",
+  "checked": "2026-12-22",
   "web_search_per_thousand": 10,
   "us_only_inference_multiplier": 1.1,
   "models": [
+    {
+      "name": "Claude Fable 5.2",
+      "ids": ["claude-fable-5-2"],
+      "prices": [
+        {
+          "input": 8, "cache_write_5m": 10, "cache_write_1h": 16, "cache_read": 0.2, "output": 40,
+          "fast": { "input": 16, "output": 80 }
+        }
+      ]
+    },
+    {
+      "name": "Claude Mythos 5.2",
+      "ids": ["claude-mythos-5-2"],
+      "prices": [
+        {
+          "input": 8, "cache_write_5m": 10, "cache_write_1h": 16, "cache_read": 0.2, "output": 40,
+          "fast": { "input": 16, "output": 80 }
+        }
+      ]
+    },
     {
       "name": "Claude Fable 5.1",
       "ids": ["claude-fable-5-1"],
@@ -31,6 +51,16 @@
       "ids": ["claude-mythos-5"],
       "prices": [
         { "input": 10, "cache_write_5m": 12.5, "cache_write_1h": 20, "cache_read": 1, "output": 50 }
+      ]
+    },
+    {
+      "name": "Claude Opus 5.6",
+      "ids": ["claude-opus-5-6"],
+      "prices": [
+        {
+          "input": 4, "cache_write_5m": 5, "cache_write_1h": 8, "cache_read": 0.2, "output": 20,
+          "fast": { "input": 8, "output": 40 }
+        }
       ]
     },
     {
@@ -96,6 +126,13 @@
       "ids": ["claude-opus-4"],
       "prices": [
         { "input": 15, "cache_write_5m": 18.75, "cache_write_1h": 30, "cache_read": 1.5, "output": 75 }
+      ]
+    },
+    {
+      "name": "Claude Sonnet 5.6",
+      "ids": ["claude-sonnet-5-6"],
+      "prices": [
+        { "input": 2, "cache_write_5m": 2.5, "cache_write_1h": 4, "cache_read": 0.1, "output": 10 }
       ]
     },
     {

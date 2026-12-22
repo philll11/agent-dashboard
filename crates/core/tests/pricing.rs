@@ -5,10 +5,21 @@ use agent_dashboard_core::tokens::Tokens;
 const OCTOBER_2026: i64 = 1_791_612_987_123;
 
 /// The model pricing table on <https://platform.claude.com/docs/en/about-claude/pricing> as of
-/// 10 October 2026, copied separately from `pricing/prices.json` so that a slip in either shows:
-/// the model id, its name, then US dollars per million tokens for input, five-minute cache
-/// writes, one-hour cache writes, cache hits and output.
-const PAGE: [(&str, &str, [f64; 5]); 20] = [
+/// 22 December 2026, copied separately from `pricing/prices.json` so that a slip in either
+/// shows: the model id, its name, then US dollars per million tokens for input, five-minute
+/// cache writes, one-hour cache writes, cache hits and output. Claude Haiku 3.5 is not on the
+/// page; the table keeps it, as it keeps every model a release has.
+const PAGE: [(&str, &str, [f64; 5]); 24] = [
+    (
+        "claude-fable-5-2",
+        "Claude Fable 5.2",
+        [8.0, 10.0, 16.0, 0.2, 40.0],
+    ),
+    (
+        "claude-mythos-5-2",
+        "Claude Mythos 5.2",
+        [8.0, 10.0, 16.0, 0.2, 40.0],
+    ),
     (
         "claude-fable-5-1",
         "Claude Fable 5.1",
@@ -28,6 +39,11 @@ const PAGE: [(&str, &str, [f64; 5]); 20] = [
         "claude-mythos-5",
         "Claude Mythos 5",
         [10.0, 12.5, 20.0, 1.0, 50.0],
+    ),
+    (
+        "claude-opus-5-6",
+        "Claude Opus 5.6",
+        [4.0, 5.0, 8.0, 0.2, 20.0],
     ),
     (
         "claude-opus-5-5",
@@ -68,6 +84,11 @@ const PAGE: [(&str, &str, [f64; 5]); 20] = [
         "claude-opus-4",
         "Claude Opus 4",
         [15.0, 18.75, 30.0, 1.5, 75.0],
+    ),
+    (
+        "claude-sonnet-5-6",
+        "Claude Sonnet 5.6",
+        [2.0, 2.5, 4.0, 0.1, 10.0],
     ),
     (
         "claude-sonnet-5-5",
@@ -113,6 +134,14 @@ const PAGE: [(&str, &str, [f64; 5]); 20] = [
 
 /// The page's prices for Claude Haiku 5.5 prompts over 100,000 tokens.
 const HAIKU_5_5_LONG_PROMPT: [f64; 5] = [0.5, 0.625, 1.0, 0.05, 2.5];
+
+/// What the page says a model costs.
+fn page(id: &str) -> [f64; 5] {
+    PAGE.iter()
+        .find(|(listed, ..)| *listed == id)
+        .unwrap_or_else(|| panic!("{id} is not in the copy of the page"))
+        .2
+}
 
 fn each(count: u64) -> Tokens {
     Tokens {
@@ -197,7 +226,7 @@ fn the_table_says_where_its_prices_come_from() {
         table.source(),
         "https://platform.claude.com/docs/en/about-claude/pricing"
     );
-    assert_eq!(table.checked().to_string(), "2026-10-10");
+    assert_eq!(table.checked().to_string(), "2026-12-22");
 }
 
 #[test]
@@ -233,7 +262,7 @@ fn haiku_5_5_charges_more_for_prompts_over_100000_tokens() {
 
     assert_prices(
         rates("claude-haiku-5-5", at_threshold),
-        PAGE[17].2,
+        page("claude-haiku-5-5"),
         "100,000",
     );
     assert_prices(
@@ -262,6 +291,16 @@ fn fast_mode_multiplies_the_fast_input_price_for_caching() {
     };
 
     assert_prices(
+        fast("claude-fable-5-2"),
+        [16.0, 20.0, 32.0, 0.4, 80.0],
+        "Fable 5.2",
+    );
+    assert_prices(
+        fast("claude-opus-5-6"),
+        [8.0, 10.0, 16.0, 0.4, 40.0],
+        "Opus 5.6",
+    );
+    assert_prices(
         fast("claude-opus-5-5"),
         [8.0, 10.0, 16.0, 0.4, 40.0],
         "Opus 5.5",
@@ -277,7 +316,7 @@ fn fast_mode_multiplies_the_fast_input_price_for_caching() {
         "Opus 4.8",
     );
     // Claude Opus 4.6 runs fast-mode requests at standard speed and standard prices.
-    assert_prices(fast("claude-opus-4-6"), PAGE[8].2, "Opus 4.6");
+    assert_prices(fast("claude-opus-4-6"), page("claude-opus-4-6"), "Opus 4.6");
 }
 
 #[test]
@@ -343,6 +382,8 @@ fn recorded_model_ids_find_their_prices() {
         ("us.anthropic.claude-opus-5-5", "Claude Opus 5.5"),
         ("claude-haiku-4-5@20251001", "Claude Haiku 4.5"),
         ("claude-opus-4-6[1m]", "Claude Opus 4.6"),
+        ("claude-opus-5-6[1m]", "Claude Opus 5.6"),
+        ("claude-sonnet-5-6[1m]", "Claude Sonnet 5.6"),
     ] {
         assert_eq!(
             PriceTable::bundled().model_name(recorded),

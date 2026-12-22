@@ -10,9 +10,13 @@ use assert_cmd::Command;
 use serde_json::{Value, json};
 
 /// The moment every command the tests run sees, so that no test depends on when it runs: midday,
-/// in UTC, on the price table's date.
+/// in UTC, on [`TODAY`].
 pub const NOW: &str = "2026-10-10T12:00:00Z";
 pub const TODAY: &str = "2026-10-10";
+
+/// The date of the price table in `pricing/prices.json`, as exports write it and as reports do.
+pub const PRICE_TABLE: &str = "2026-12-22";
+pub const PRICE_TABLE_DAY: &str = "22 Dec 2026";
 
 pub struct Fixture {
     pub dir: tempfile::TempDir,

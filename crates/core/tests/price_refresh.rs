@@ -211,8 +211,8 @@ fn a_table_that_cannot_replace_this_versions_is_refused_and_the_last_good_one_st
     });
     for (body, reason) in [
         (older, "before this version's table"),
-        (changed, "changes the prices Claude Fable 5.1 had"),
-        (dropped, "leaves out Claude Fable 5.1"),
+        (changed, "changes the prices Claude Fable 5.2 had"),
+        (dropped, "leaves out Claude Fable 5.2"),
         (searches, "web search"),
         (truncated, "cannot be read"),
         (invalid, "invalid"),

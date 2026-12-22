@@ -19,7 +19,7 @@
     "cost": {
       "usd": 0.05,
       "provenance": "estimate",
-      "price_table": "2026-10-10",
+      "price_table": "2026-12-22",
       "unpriced_requests": 0
     },
     "models": [
@@ -49,7 +49,7 @@
     "cost": {
       "usd": 0.02,
       "provenance": "estimate",
-      "price_table": "2026-10-10",
+      "price_table": "2026-12-22",
       "unpriced_requests": 1
     },
     "models": [
@@ -79,7 +79,7 @@
     "cost": {
       "usd": 0.03,
       "provenance": "estimate",
-      "price_table": "2026-10-10",
+      "price_table": "2026-12-22",
       "unpriced_requests": 0
     },
     "models": [
@@ -108,7 +108,7 @@
     "cost": {
       "usd": 0.1,
       "provenance": "estimate",
-      "price_table": "2026-10-10",
+      "price_table": "2026-12-22",
       "unpriced_requests": 0
     },
     "models": [

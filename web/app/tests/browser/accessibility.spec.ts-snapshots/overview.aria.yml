@@ -232,4 +232,4 @@
           - cell "not recorded"
           - cell /\$\d+\.\d+/
     - paragraph: /VS Code's chat session files record a prompt's output tokens and charge alone, so the input and cache tokens leave out \d+ prompts\./
-    - text: /Recorded Copilot's charges, at \$\d+\.\d+ an AI credit Estimate Price table of \d+ October \d+ · within 0\.4% of Claude Code's own session costs/
+    - text: /Recorded Copilot's charges, at \$\d+\.\d+ an AI credit Estimate Price table of \d+ December \d+ · within 0\.4% of Claude Code's own session costs/

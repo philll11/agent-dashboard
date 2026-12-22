@@ -7,7 +7,10 @@ use predicates::prelude::*;
 use predicates::str::contains;
 use serde_json::{Value, json};
 
-use common::{Fixture, NOW, copilot_allowance, copilot_request, request, today_at};
+use common::{
+    Fixture, NOW, PRICE_TABLE, PRICE_TABLE_DAY, copilot_allowance, copilot_request, request,
+    today_at,
+};
 
 const TODAY_NOON: &str = "2026-10-10T12:00:00Z";
 
@@ -35,9 +38,9 @@ fn doctor_reports_the_data_folder_history_prices_and_limits() {
         .stdout(contains("(CLAUDE_CONFIG_DIR)"))
         .stdout(contains("✓ History        "))
         .stdout(contains("integrity check passed"))
-        .stdout(contains(
-            "✓ Prices         table of 10 Oct 2026, all 1 model priced",
-        ))
+        .stdout(contains(format!(
+            "✓ Prices         table of {PRICE_TABLE_DAY}, all 1 model priced"
+        )))
         .stdout(contains("- Limits         status line not connected"))
         .stdout(contains(
             "- Limits         usage endpoint off (experimental, opt-in)",
@@ -71,7 +74,9 @@ fn today_shows_each_model_and_the_total() {
         .cli(&["today"])
         .assert()
         .success()
-        .stdout(contains("API-equivalent estimate · prices of 10 Oct 2026"))
+        .stdout(contains(format!(
+            "API-equivalent estimate · prices of {PRICE_TABLE_DAY}"
+        )))
         .stdout(contains(
             "Model         Requests    Output   Cache writes   Cache reads     Cost",
         ))
@@ -129,7 +134,7 @@ fn daily_writes_json_and_csv() {
     assert_eq!(days[0]["tokens"]["cache_write_1h"], 1000);
     assert_eq!(days[0]["cost"]["usd"], 0.03);
     assert_eq!(days[0]["cost"]["provenance"], "estimate");
-    assert_eq!(days[0]["cost"]["price_table"], "2026-10-10");
+    assert_eq!(days[0]["cost"]["price_table"], PRICE_TABLE);
     assert_eq!(days[0]["models"], json!(["claude-opus-5-5"]));
 
     fixture
@@ -803,7 +808,9 @@ fn today_counts_one_agent_or_both_and_says_where_the_cost_comes_from() {
 
     let both = text_of(&fixture, &["today"]);
     assert!(
-        both.starts_with("Saturday 10 October · cost includes estimate · prices of 10 Oct 2026\n"),
+        both.starts_with(&format!(
+            "Saturday 10 October · cost includes estimate · prices of {PRICE_TABLE_DAY}\n"
+        )),
         "{both}"
     );
     assert!(
@@ -844,8 +851,9 @@ fn today_counts_one_agent_or_both_and_says_where_the_cost_comes_from() {
 
     let claude = text_of(&fixture, &["today", "--agent", "claude-code"]);
     assert!(
-        claude
-            .starts_with("Saturday 10 October · API-equivalent estimate · prices of 10 Oct 2026\n"),
+        claude.starts_with(&format!(
+            "Saturday 10 October · API-equivalent estimate · prices of {PRICE_TABLE_DAY}\n"
+        )),
         "{claude}"
     );
     assert!(
