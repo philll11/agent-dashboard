@@ -105,7 +105,8 @@ jobs:
           cd release
           sha256sum --check "agent-dashboard-$PROGRAM".*.sha256
           if [ -f "agent-dashboard-$PROGRAM.zip" ]; then
-            unzip -o -q "agent-dashboard-$PROGRAM.zip" agent-dashboard.exe
+            # Windows' own tar reads a zip; Git Bash's does not, and unzip is not on every image.
+            "$SYSTEMROOT/System32/tar.exe" -xf "agent-dashboard-$PROGRAM.zip" agent-dashboard.exe
             echo "PROGRAM_PATH=$PWD/agent-dashboard.exe" >> "$GITHUB_ENV"
           else
             tar -xJf "agent-dashboard-$PROGRAM.tar.xz" --strip-components 1 "agent-dashboard-$PROGRAM/agent-dashboard"
