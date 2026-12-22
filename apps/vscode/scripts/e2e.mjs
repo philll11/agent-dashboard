@@ -1,6 +1,6 @@
 // End-to-end tests: installs a package of the extension into a fresh VS Code, as a person would,
 // and checks what it shows, inside the dashboard's webview too, on the agents' synthetic folders.
-// ExTester 8.27 drives VS Code 1.135 to 1.137, so the tests run on 1.137; the integration tests
+// ExTester 8.31 drives VS Code 1.147 to 1.149, so the tests run on 1.149; the integration tests
 // cover the oldest VS Code the extension supports.
 //
 // VS Code, its user data and the screenshots go in the folder E2E_STORAGE names, or else in
@@ -20,7 +20,7 @@ import { prepare } from "@agent-dashboard/app/testing";
 import { build } from "esbuild";
 import { ExTester, ReleaseQuality } from "vscode-extension-tester";
 
-const VSCODE = "1.137.0";
+const VSCODE = "1.149.0";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { values } = parseArgs({ options: { vsix: { type: "string" } } });
 if (!values.vsix) throw new Error("--vsix names the package to install.");
