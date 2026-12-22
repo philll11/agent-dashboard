@@ -18,7 +18,11 @@ use crate::usage_endpoint::{Outcome, State};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StoredRequest<'a> {
     pub session: SessionKey,
+    /// The project the request counts with: its repository's, for a session in a git worktree.
     pub project: ProjectKey,
+    /// The project of the folder its session ran in; another than `project` for a session in a
+    /// git worktree.
+    pub folder: ProjectKey,
     /// The agent the request's session ran in.
     pub agent: Agent,
     /// The subagent that made the request; `None` for the session itself.
@@ -61,7 +65,11 @@ macro_rules! session_agent {
 pub struct StoredSession {
     pub key: SessionKey,
     pub session_id: String,
+    /// The project the session counts with: its repository's, for a session in a git worktree.
     pub project: ProjectKey,
+    /// The project of the folder the session ran in; another than `project` for a session in a
+    /// git worktree.
+    pub folder: ProjectKey,
     pub agent: Agent,
     /// The custom title, or else the AI title.
     pub title: Option<String>,
@@ -75,6 +83,8 @@ pub struct StoredProject {
     pub transcript_folder: String,
     /// The working folder, once a transcript has named it.
     pub path: Option<String>,
+    /// For a git worktree, the repository's project, which it counts with.
+    pub repository: Option<ProjectKey>,
 }
 
 /// A message id the history holds.
@@ -112,13 +122,13 @@ pub struct StoredReportedCost {
 macro_rules! request_columns {
     () => {
         concat!(
-            "requests.session, sessions.project, subagent_id, timestamp_ms, model, input_tokens,
+            "requests.session, coalesce(projects.repository, projects.id), subagent_id, timestamp_ms, model, input_tokens,
              output_tokens, cache_read_tokens, cache_write_5m_tokens, cache_write_1h_tokens,
              web_search_requests, speed, inference_geo, skill, mcp_server, mcp_tool, entrypoint,
              claude_code_version, web_fetch_requests, ",
             session_agent!(),
             ", reasoning_tokens, initiator, charge_input_nano, charge_output_nano,
-             charge_cache_read_nano, charge_cache_write_nano, requests.per_prompt"
+             charge_cache_read_nano, charge_cache_write_nano, requests.per_prompt, projects.id"
         )
     };
 }
@@ -157,6 +167,7 @@ fn each_request<B>(
         let flow = each(&StoredRequest {
             session: SessionKey(row.get(0)?),
             project: ProjectKey(row.get(1)?),
+            folder: ProjectKey(row.get(27)?),
             agent,
             subagent_id: text(2)?,
             timestamp_ms: row.get(3)?,
@@ -203,8 +214,10 @@ fn to_the_end(
 macro_rules! session_columns {
     () => {
         concat!(
-            "id, session_id, project, coalesce(custom_title, ai_title), ",
-            session_agent!()
+            "sessions.id, session_id, coalesce(projects.repository, projects.id),
+             coalesce(custom_title, ai_title), ",
+            session_agent!(),
+            ", projects.id"
         )
     };
 }
@@ -219,6 +232,7 @@ fn stored_session(row: &rusqlite::Row<'_>) -> rusqlite::Result<Option<StoredSess
         key: SessionKey(row.get(0)?),
         session_id: row.get(1)?,
         project: ProjectKey(row.get(2)?),
+        folder: ProjectKey(row.get(5)?),
         title: row.get(3)?,
         agent,
     }))
@@ -270,6 +284,7 @@ impl History {
             "SELECT ",
             request_columns!(),
             " FROM requests JOIN sessions ON sessions.id = requests.session
+             JOIN projects ON projects.id = sessions.project
              WHERE timestamp_ms >= ?1 AND timestamp_ms < ?2
              ORDER BY timestamp_ms"
         ))?;
@@ -319,6 +334,7 @@ impl History {
             "SELECT ",
             request_columns!(),
             " FROM requests JOIN sessions ON sessions.id = requests.session
+             JOIN projects ON projects.id = sessions.project
              WHERE requests.session = ?1
              ORDER BY timestamp_ms"
         ))?;
@@ -421,9 +437,11 @@ impl History {
     ///
     /// SQLite errors.
     pub fn sessions(&self) -> Result<Vec<StoredSession>, HistoryError> {
-        let mut statement =
-            self.conn
-                .prepare_cached(concat!("SELECT ", session_columns!(), " FROM sessions"))?;
+        let mut statement = self.conn.prepare_cached(concat!(
+            "SELECT ",
+            session_columns!(),
+            " FROM sessions JOIN projects ON projects.id = sessions.project"
+        ))?;
         let sessions = statement
             .query_map([], stored_session)?
             .filter_map(Result::transpose)
@@ -440,7 +458,8 @@ impl History {
         let mut statement = self.conn.prepare_cached(concat!(
             "SELECT ",
             session_columns!(),
-            " FROM sessions WHERE session_id = ?1"
+            " FROM sessions JOIN projects ON projects.id = sessions.project
+             WHERE session_id = ?1"
         ))?;
         Ok(statement
             .query_row([session_id], stored_session)
@@ -448,7 +467,7 @@ impl History {
             .flatten())
     }
 
-    /// Every project the history holds.
+    /// Every project the history holds, git worktrees' included.
     ///
     /// # Errors
     ///
@@ -456,17 +475,48 @@ impl History {
     pub fn projects(&self) -> Result<Vec<StoredProject>, HistoryError> {
         let mut statement = self
             .conn
-            .prepare_cached("SELECT id, transcript_folder, path FROM projects")?;
+            .prepare_cached("SELECT id, transcript_folder, path, repository FROM projects")?;
         let projects = statement
             .query_map([], |row| {
                 Ok(StoredProject {
                     key: ProjectKey(row.get(0)?),
                     transcript_folder: row.get(1)?,
                     path: row.get(2)?,
+                    repository: row.get::<_, Option<i64>>(3)?.map(ProjectKey),
                 })
             })?
             .collect::<Result<_, _>>()?;
         Ok(projects)
+    }
+
+    /// How many projects the history holds, and how many of them are git worktrees: together
+    /// they change when requests come to count with another project.
+    ///
+    /// # Errors
+    ///
+    /// SQLite errors.
+    pub fn worktree_counts(&self) -> Result<(u64, u64), HistoryError> {
+        Ok(self
+            .conn
+            .prepare_cached("SELECT count(*), count(repository) FROM projects")?
+            .query_row([], |row| Ok((row.get(0)?, row.get(1)?)))?)
+    }
+
+    /// The projects whose working folder has not been looked at for a git worktree, with that
+    /// folder.
+    ///
+    /// # Errors
+    ///
+    /// SQLite errors.
+    pub fn unchecked_projects(&self) -> Result<Vec<(ProjectKey, String)>, HistoryError> {
+        Ok(self
+            .conn
+            .prepare_cached(
+                "SELECT id, path FROM projects
+                 WHERE worktree_checked = 0 AND path IS NOT NULL ORDER BY id",
+            )?
+            .query_map([], |row| Ok((ProjectKey(row.get(0)?), row.get(1)?)))?
+            .collect::<Result<_, _>>()?)
     }
 
     /// The kind of agent each of a session's subagents is, by subagent id, as far as the history

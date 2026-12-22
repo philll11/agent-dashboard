@@ -10,7 +10,7 @@ import { useRequest } from "../data";
 import { agentName } from "../agents";
 import { compact, dayAndTime, duration, grouped, money } from "../format";
 import { seriesFill } from "../models";
-import { isRunning } from "../sessions";
+import { isRunning, placeOf } from "../sessions";
 import { SearchField } from "../ui/controls";
 import { Check, ChevronDown, Warning } from "../ui/icons";
 import { Pill, TableScroll } from "../ui/panels";
@@ -233,7 +233,7 @@ function Row({
             <span className="title-text">{row.title ?? "Untitled session"}</span>
             {running && <Pill tone="accent">Running</Pill>}
           </span>
-          <span className="mono session-project">{row.project.name}</span>
+          <span className="mono session-project">{placeOf(row)}</span>
         </a>
       </th>
       {agent && <td className="left nowrap">{agentName(row.agent)}</td>}

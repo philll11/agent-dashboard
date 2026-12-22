@@ -113,7 +113,7 @@ pub struct Model {
 }
 
 /// A project, by its id and the name reports give it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "protocol.ts")]
 pub struct Project {
@@ -125,6 +125,16 @@ pub struct Project {
     /// Its working folder, once a transcript has named it.
     #[ts(optional = nullable)]
     pub path: Option<String>,
+}
+
+/// A git worktree, whose sessions count with its repository's project (ADR 0018).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "protocol.ts")]
+pub struct Worktree {
+    pub name: String,
+    /// The folder the sessions ran in: the worktree's, or one inside it.
+    pub path: String,
 }
 
 /// Where a number comes from (ADR 0005).
@@ -283,6 +293,8 @@ pub struct DayCost {
 #[ts(export, export_to = "protocol.ts")]
 pub struct ProjectRow {
     pub project: Project,
+    /// The git worktrees its sessions ran in, by name.
+    pub worktrees: Vec<Worktree>,
     pub sessions: u64,
     pub last_ms: i64,
     pub totals: Totals,
@@ -313,7 +325,7 @@ pub struct SessionsParams {
     pub days: Days,
     #[serde(default)]
     pub filters: Filters,
-    /// Text the session's title, id or project name contains, in any case.
+    /// Words that the session's title, id, project and folders contain between them, in any case.
     #[serde(default)]
     #[ts(optional = nullable)]
     pub search: Option<String>,
@@ -334,6 +346,9 @@ pub struct SessionRow {
     #[ts(optional = nullable)]
     pub title: Option<String>,
     pub project: Project,
+    /// The git worktree it ran in.
+    #[ts(optional = nullable)]
+    pub worktree: Option<Worktree>,
     pub first_ms: i64,
     pub last_ms: i64,
     /// Highest cost first.
@@ -415,6 +430,9 @@ pub struct SessionDetail {
     #[ts(optional = nullable)]
     pub title: Option<String>,
     pub project: Project,
+    /// The git worktree it ran in.
+    #[ts(optional = nullable)]
+    pub worktree: Option<Worktree>,
     /// The session's transcript, while Claude Code keeps it.
     #[ts(optional = nullable)]
     pub transcript: Option<String>,
@@ -947,7 +965,8 @@ pub struct ExportParams {
     pub days: Option<Days>,
     #[serde(default)]
     pub filters: Filters,
-    /// For sessions: text the session's title, id or project name contains, in any case.
+    /// For sessions: words that the session's title, id, project and folders contain between
+    /// them, in any case. For projects: words that the project's name and folders contain.
     #[serde(default)]
     #[ts(optional = nullable)]
     pub search: Option<String>,

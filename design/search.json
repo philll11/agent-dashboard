@@ -1,0 +1,50 @@
+{
+  "description": "Which projects a search finds, by what each is called and the folders it and its git worktrees are in. The server library's Rust tests and the web UI's TypeScript tests both check their search against these examples.",
+  "projects": [
+    {
+      "name": "Fathom",
+      "path": "C:\\Users\\ada\\Code\\Fathom",
+      "worktrees": ["C:\\Users\\ada\\Code\\Fathom\\.worktrees\\bugs-gate"]
+    },
+    { "name": "api/workspace", "path": "/home/ada/code/api/workspace", "worktrees": [] },
+    { "name": "Release notes", "path": "/Users/ada/Release notes", "worktrees": [] },
+    { "name": "C--bench-old", "path": null, "worktrees": [] },
+    { "name": "Übersicht", "path": "D:\\work\\Übersicht", "worktrees": ["/home/ada"] }
+  ],
+  "searches": [
+    {
+      "search": "",
+      "finds": ["Fathom", "api/workspace", "Release notes", "C--bench-old", "Übersicht"]
+    },
+    {
+      "search": "   ",
+      "finds": ["Fathom", "api/workspace", "Release notes", "C--bench-old", "Übersicht"]
+    },
+    { "search": "fathom", "finds": ["Fathom"] },
+    { "search": "  FATHOM ", "finds": ["Fathom"] },
+    { "search": "bugs-gate", "finds": ["Fathom"] },
+    { "search": "code", "finds": ["Fathom", "api/workspace"] },
+    { "search": "code/fathom", "finds": ["Fathom"] },
+    { "search": "code\\api", "finds": ["api/workspace"] },
+    { "search": "gate fathom", "finds": ["Fathom"] },
+    { "search": "gate workspace", "finds": [] },
+    { "search": "notes release", "finds": ["Release notes"] },
+    { "search": "bench", "finds": ["C--bench-old"] },
+    { "search": "übersicht", "finds": ["Übersicht"] },
+    { "search": "ada", "finds": [] },
+    { "search": "~/code", "finds": ["Fathom", "api/workspace"] },
+    { "search": "C:\\Users\\ada\\Code\\Fathom", "finds": ["Fathom"] },
+    { "search": "/home/ada/code/api", "finds": ["api/workspace"] },
+    { "search": "d:/work", "finds": ["Übersicht"] },
+    { "search": "nothing", "finds": [] }
+  ],
+  "paths": [
+    ["C:\\Users\\ada\\Code\\Fathom", "~/Code/Fathom"],
+    ["/home/ada/code", "~/code"],
+    ["/Users/ada", "~"],
+    ["/home/adam-and-eve/x", "~/x"],
+    ["/homes/ada", "/homes/ada"],
+    ["D:\\work", "D:/work"],
+    ["//wsl.localhost/Ubuntu/home/ada/x", "//wsl.localhost/Ubuntu/home/ada/x"]
+  ]
+}

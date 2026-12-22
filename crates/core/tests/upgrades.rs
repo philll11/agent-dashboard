@@ -15,7 +15,7 @@ use jiff::tz::TimeZone;
 use rusqlite::Connection;
 
 /// Every migration, as the history applies them: schema version N is the result of the first N.
-const MIGRATIONS: [&str; 7] = [
+const MIGRATIONS: [&str; 8] = [
     include_str!("../src/history/migrations/0001-projects-sessions-requests.sql"),
     include_str!("../src/history/migrations/0002-ingest.sql"),
     include_str!("../src/history/migrations/0003-usage-endpoint.sql"),
@@ -23,6 +23,7 @@ const MIGRATIONS: [&str; 7] = [
     include_str!("../src/history/migrations/0005-subagents-and-settings.sql"),
     include_str!("../src/history/migrations/0006-agents.sql"),
     include_str!("../src/history/migrations/0007-copilot-vscode.sql"),
+    include_str!("../src/history/migrations/0008-worktrees.sql"),
 ];
 
 /// The application id that marks an SQLite file as a history.
@@ -209,6 +210,13 @@ const ROWS: &[(u32, &str)] = &[
         "INSERT INTO data_folders (path, added_ms, agent)
          VALUES ('/opt/code/data/user-data', 1788250000002, 'copilot-vscode')",
     ),
+    (
+        8,
+        "UPDATE projects SET worktree_checked = 1;
+         INSERT INTO projects (id, transcript_folder, path, repository, worktree_checked)
+         VALUES (3, 'C--code-app--worktrees-fix', 'C:\\code\\app\\.worktrees\\fix', 1, 1)",
+    ),
+    (8, "UPDATE sessions SET project = 3 WHERE id = 4"),
 ];
 
 fn latest() -> u32 {

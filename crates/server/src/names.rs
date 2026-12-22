@@ -3,28 +3,145 @@
 use std::collections::HashMap;
 
 use agent_dashboard_core::agent::{Agent, Plan};
-use agent_dashboard_core::history::{History, ProjectKey};
+use agent_dashboard_core::history::{History, ProjectKey, StoredProject};
 
 use crate::app::App;
+use crate::protocol::{Project, Worktree};
 
-/// What reports call a project: the last part of its working folder, with as many parts before it
-/// as tell it apart from every other project's, or else its transcript folder.
-pub fn project_names(history: &History) -> HashMap<ProjectKey, (String, Option<String>, String)> {
-    let projects = history.projects().unwrap_or_default();
-    let names = short_names(
-        &projects
+/// What reports call the history's projects, and which of its folders are git worktrees.
+#[derive(Debug, Clone, Default)]
+pub struct Names {
+    projects: HashMap<ProjectKey, Project>,
+    /// Each git worktree by the project of its own folder, whose sessions count with another.
+    worktrees: HashMap<ProjectKey, OwnFolder>,
+}
+
+/// A git worktree's own folder.
+#[derive(Debug, Clone)]
+struct OwnFolder {
+    /// The folder that holds its transcripts.
+    id: String,
+    /// The project it counts with.
+    repository: ProjectKey,
+    worktree: Worktree,
+}
+
+impl Names {
+    /// A project is called by the last part of its working folder, with as many parts before it
+    /// as tell it apart from every other project's, or else its transcript folder.
+    #[must_use]
+    pub fn of(history: &History) -> Self {
+        Self::of_projects(history.projects().unwrap_or_default())
+    }
+
+    fn of_projects(stored: Vec<StoredProject>) -> Self {
+        let (own, worktrees): (Vec<_>, Vec<_>) = stored
+            .into_iter()
+            .partition(|project| project.repository.is_none());
+        let names = short_names(
+            &own.iter()
+                .map(|project| project.path.as_deref())
+                .collect::<Vec<_>>(),
+        );
+        Self {
+            projects: own
+                .into_iter()
+                .zip(names)
+                .map(|(project, name)| {
+                    let id = project.transcript_folder;
+                    let name = name.unwrap_or_else(|| id.clone());
+                    let path = project.path;
+                    (project.key, Project { id, name, path })
+                })
+                .collect(),
+            worktrees: worktrees
+                .into_iter()
+                .filter_map(|project| {
+                    let path = project.path.unwrap_or_default();
+                    let own = OwnFolder {
+                        id: project.transcript_folder,
+                        repository: project.repository?,
+                        worktree: Worktree {
+                            name: worktree_name(&path),
+                            path,
+                        },
+                    };
+                    Some((project.key, own))
+                })
+                .collect(),
+        }
+    }
+
+    /// The project with `key`; an unnamed one for a project the history does not hold.
+    #[must_use]
+    pub fn project(&self, key: ProjectKey) -> Project {
+        self.projects.get(&key).cloned().unwrap_or_default()
+    }
+
+    /// What the project with `key` is called.
+    #[must_use]
+    pub fn name(&self, key: ProjectKey) -> &str {
+        self.projects
+            .get(&key)
+            .map(|project| project.name.as_str())
+            .unwrap_or_default()
+    }
+
+    /// Every project, in no order.
+    pub fn projects(&self) -> impl Iterator<Item = &Project> {
+        self.projects.values()
+    }
+
+    /// The project with `id`, or the one a git worktree with that id counts with.
+    #[must_use]
+    pub fn with_id(&self, id: &str) -> Option<ProjectKey> {
+        self.projects
             .iter()
-            .map(|project| project.path.as_deref())
-            .collect::<Vec<_>>(),
-    );
-    projects
-        .into_iter()
-        .zip(names)
-        .map(|(project, name)| {
-            let name = name.unwrap_or_else(|| project.transcript_folder.clone());
-            (project.key, (name, project.path, project.transcript_folder))
-        })
-        .collect()
+            .find(|(_, project)| project.id == id)
+            .map(|(key, _)| *key)
+            .or_else(|| {
+                self.worktrees
+                    .values()
+                    .find(|own| own.id == id)
+                    .map(|own| own.repository)
+            })
+    }
+
+    /// The git worktree that `folder`, the project of a session's own folder, is.
+    #[must_use]
+    pub fn worktree(&self, folder: ProjectKey) -> Option<&Worktree> {
+        self.worktrees.get(&folder).map(|own| &own.worktree)
+    }
+
+    /// The folder that holds the transcripts of the sessions that ran in `folder`.
+    #[must_use]
+    pub fn transcript_folder(&self, folder: ProjectKey) -> &str {
+        self.worktrees
+            .get(&folder)
+            .map(|own| own.id.as_str())
+            .or_else(|| {
+                self.projects
+                    .get(&folder)
+                    .map(|project| project.id.as_str())
+            })
+            .unwrap_or_default()
+    }
+}
+
+/// What a git worktree is called: the folder in the place worktrees are kept, for a folder in or
+/// inside one, and otherwise the folder's own name.
+fn worktree_name(path: &str) -> String {
+    let parts: Vec<&str> = path
+        .split(['/', '\\'])
+        .filter(|part| !part.is_empty())
+        .collect();
+    parts
+        .iter()
+        .position(|part| matches!(*part, "worktrees" | ".worktrees"))
+        .and_then(|place| parts.get(place + 1))
+        .or(parts.last())
+        .map(|name| (*name).to_owned())
+        .unwrap_or_default()
 }
 
 /// Each folder's last part, with as many parts before it as tell it apart from the others.
@@ -111,7 +228,7 @@ fn model_name_from<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::{model_name_from, short_names};
+    use super::{model_name_from, short_names, worktree_name};
 
     fn priced(id: &str) -> Option<&'static str> {
         (id == "claude-opus-5-5").then_some("Claude Opus 5.5")
@@ -137,6 +254,18 @@ mod tests {
             model_name_from(priced, Some("Claude Opus 6"), "claude-opus-6"),
             "Opus 6"
         );
+    }
+
+    #[test]
+    fn a_worktree_is_named_by_its_folder_wherever_the_session_ran_in_it() {
+        for (path, name) in [
+            (r"C:\code\app\.worktrees\fix", "fix"),
+            (r"C:\code\app\.worktrees\fix\apps\web", "fix"),
+            ("/home/ada/app/.claude/worktrees/try-it", "try-it"),
+            ("/home/ada/app-review", "app-review"),
+        ] {
+            assert_eq!(worktree_name(path), name);
+        }
     }
 
     #[test]

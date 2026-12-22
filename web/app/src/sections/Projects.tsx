@@ -163,7 +163,7 @@ export function Projects() {
         )}
       </section>
       <p className="footnote">
-        A project is the folder a session ran in.
+        A project is the folder a session ran in; a git worktree counts with its repository.
         {small.length > 1 &&
           (byAgent
             ? ` "Other projects" groups an agent's projects with less than 2% of its cost each; choose one in Sessions to see them.`
@@ -257,9 +257,7 @@ function Project({
           className={indent ? "project-link nested" : "project-link"}
         >
           <span className="mono project-title">{row.project.name}</span>
-          {row.project.path && (
-            <span className="mono project-path">{shortPath(row.project.path)}</span>
-          )}
+          <Folders row={row} />
         </a>
       </th>
       <td className="left">
@@ -291,6 +289,20 @@ function Project({
         </span>
       </td>
     </tr>
+  );
+}
+
+/** A project's working folder, and how many git worktrees its sessions ran in. */
+function Folders({ row }: { row: ProjectRow }) {
+  const { path } = row.project;
+  const count = row.worktrees.length;
+  if (!path && count === 0) return null;
+  return (
+    <span className="mono project-path">
+      {path && shortPath(path)}
+      {path && count > 0 && " · "}
+      {count > 0 && `${grouped(count)} ${count === 1 ? "worktree" : "worktrees"}`}
+    </span>
   );
 }
 

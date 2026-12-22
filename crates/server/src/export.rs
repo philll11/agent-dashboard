@@ -22,7 +22,9 @@ use std::ops::ControlFlow;
 use std::path::Path;
 
 use agent_dashboard_core::agent::Agent;
-use agent_dashboard_core::history::{History, HistoryError, SessionKey, StoredRequest};
+use agent_dashboard_core::history::{
+    History, HistoryError, SessionKey, StoredRequest, StoredSession,
+};
 use agent_dashboard_core::limits;
 use agent_dashboard_core::pricing::Charge;
 use agent_dashboard_core::report::{self, Bucket, DayTotals, Range, Totals};
@@ -34,10 +36,12 @@ use serde::Serialize;
 use crate::Fault;
 use crate::app::{self, App};
 use crate::fmt::grouped;
+use crate::names::Names;
 use crate::protocol::{
-    self, Dataset, ExportFormat, ExportParams, Exported, Filters, FiveHourWindow,
+    self, Dataset, ExportFormat, ExportParams, Exported, Filters, FiveHourWindow, Project,
 };
-use crate::requests::{self, Names, matching_sessions};
+use crate::requests::{self, matching_sessions};
+use crate::search::Search;
 
 /// The most an export returned as content holds: the VS Code extension writes that itself, where
 /// the server cannot, such as on the person's own computer from a remote window.
@@ -316,7 +320,7 @@ pub fn write(
             }))
         }
         Dataset::Models => out.table(&model_rows(&app, &history, range, &params.filters)?),
-        Dataset::Projects => out.table(&project_rows(&app, &history, range, &params.filters)?),
+        Dataset::Projects => out.table(&project_rows(&app, &history, range, params)?),
         Dataset::Sessions => {
             let sessions = matching_sessions(
                 &app,
@@ -413,31 +417,39 @@ fn model_rows(
     Ok(models)
 }
 
-/// Each agent's projects, one agent after the other.
+/// Each agent's projects that the search finds, one agent after the other.
 fn project_rows(
     app: &App,
     history: &History,
     range: Range,
-    filters: &Filters,
+    params: &ExportParams,
 ) -> Result<Vec<ProjectRow>, ExportError> {
-    let names = crate::names::project_names(history);
+    let names = Names::of(history);
+    let search = Search::of(params.search.as_deref().unwrap_or_default());
     let mut projects = Vec::new();
-    for (agent, summary) in by_agent(app, history, range, filters)? {
-        projects.extend(summary.projects.iter().map(|project| {
+    for (agent, summary) in by_agent(app, history, range, &params.filters)? {
+        projects.extend(summary.projects.iter().filter_map(|project| {
             let project = &project.totals;
-            let (name, path, transcript_folder) =
-                names.get(&project.project).cloned().unwrap_or_default();
-            ProjectRow {
+            let Project { id, name, path } = names.project(project.project);
+            let worktrees: Vec<String> = requests::worktrees(&names, &project.worktrees)
+                .into_iter()
+                .map(|worktree| worktree.path)
+                .collect();
+            let found = search.finds(
+                [name.as_str()],
+                path.iter().chain(&worktrees).map(String::as_str),
+            );
+            found.then(|| ProjectRow {
                 name,
                 path,
-                transcript_folder,
+                transcript_folder: id,
                 sessions: project.sessions,
                 requests: project.totals.requests,
                 tokens: TokensJson::of(&project.totals),
                 cost: CostJson::of(app, &project.totals),
                 last_request_at: at(project.last_ms),
                 agent: agent.as_str(),
-            }
+            })
         }));
     }
     Ok(projects)
@@ -478,7 +490,7 @@ fn summary(
     range: Range,
     filters: &Filters,
 ) -> Result<report::Summary, ExportError> {
-    let names = crate::names::project_names(history);
+    let names = Names::of(history);
     let filter = requests::filter(&names, filters)?;
     Ok(report::summary(
         history,
@@ -609,19 +621,19 @@ impl Out<'_> {
         params: &ExportParams,
         progress: Progress<'_>,
     ) -> Result<u64, ExportError> {
-        let names = crate::names::project_names(history);
+        let names = Names::of(history);
         let filter = requests::filter(&names, &params.filters)?;
-        let sessions: HashMap<SessionKey, (String, Option<String>)> = history
+        let sessions: HashMap<SessionKey, StoredSession> = history
             .sessions()?
             .into_iter()
-            .map(|session| (session.key, (session.session_id, session.title)))
+            .map(|session| (session.key, session))
             .collect();
         let agent_types = history.all_subagent_types()?;
         let session = match &params.session {
             Some(id) => Some(
                 sessions
                     .iter()
-                    .find(|(_, (session_id, _))| session_id == id)
+                    .find(|(_, session)| session.session_id == *id)
                     .map(|(key, _)| *key)
                     .ok_or_else(|| {
                         ExportError::Failed(format!("The history holds no session {id}"))
@@ -690,7 +702,7 @@ impl Out<'_> {
 struct RequestContext<'a> {
     app: &'a App,
     names: &'a Names,
-    sessions: &'a HashMap<SessionKey, (String, Option<String>)>,
+    sessions: &'a HashMap<SessionKey, StoredSession>,
     agent_types: &'a HashMap<(SessionKey, String), String>,
     price_table: String,
 }
@@ -700,12 +712,7 @@ impl RequestContext<'_> {
         let (session_id, title) = self
             .sessions
             .get(&request.session)
-            .map(|(id, title)| (id.as_str(), title.as_deref()))
-            .unwrap_or_default();
-        let project = self
-            .names
-            .get(&request.project)
-            .map(|(name, _, _)| name.as_str())
+            .map(|session| (session.session_id.as_str(), session.title.as_deref()))
             .unwrap_or_default();
         let agent_type = request.subagent_id.and_then(|subagent| {
             self.agent_types
@@ -720,7 +727,7 @@ impl RequestContext<'_> {
             agent: request.agent.as_str(),
             session_id,
             title,
-            project,
+            project: self.names.name(request.project),
             subagent_id: request.subagent_id,
             agent_type,
             model: request.model,
@@ -743,6 +750,10 @@ impl RequestContext<'_> {
             },
             reasoning_tokens: request.reasoning_tokens,
             initiator: request.initiator,
+            worktree: self
+                .names
+                .worktree(request.folder)
+                .map(|worktree| worktree.path.as_str()),
         }
     }
 }
@@ -1066,6 +1077,8 @@ struct SessionRow {
     subagents: u64,
     /// The cost Claude Code reports for the session, once it has written one.
     reported_session_cost_usd: Option<f64>,
+    /// The folder of the git worktree it ran in.
+    worktree: Option<String>,
 }
 
 impl SessionRow {
@@ -1099,6 +1112,7 @@ impl SessionRow {
             models: row.models.iter().map(|model| model.id.clone()).collect(),
             subagents: row.subagents,
             reported_session_cost_usd: row.reported_usd.map(cents),
+            worktree: row.worktree.as_ref().map(|worktree| worktree.path.clone()),
         }
     }
 }
@@ -1126,6 +1140,7 @@ impl Row for SessionRow {
         "reported_session_cost_usd",
         "cost_provenance",
         "per_prompt_requests",
+        "worktree",
     ];
 
     fn cells(&self) -> Vec<Cell<'_>> {
@@ -1152,6 +1167,7 @@ impl Row for SessionRow {
                 .map_or(Cell::Plain(String::new()), usd),
             plain(&self.cost.provenance),
             plain(&self.tokens.per_prompt_requests),
+            text(self.worktree.as_deref()),
         ]
     }
 }
@@ -1265,6 +1281,8 @@ struct RequestRow<'a> {
     reasoning_tokens: u64,
     /// Who started the request, where the agent says: `user`, `agent` or `sub-agent`.
     initiator: Option<&'a str>,
+    /// The folder of the git worktree its session ran in.
+    worktree: Option<&'a str>,
 }
 
 impl Row for RequestRow<'_> {
@@ -1298,6 +1316,7 @@ impl Row for RequestRow<'_> {
         "reasoning_tokens",
         "initiator",
         "per_prompt",
+        "worktree",
     ];
 
     fn cells(&self) -> Vec<Cell<'_>> {
@@ -1336,6 +1355,7 @@ impl Row for RequestRow<'_> {
             plain(&self.reasoning_tokens),
             text(self.initiator),
             plain(&self.per_prompt),
+            text(self.worktree),
         ]
     }
 }

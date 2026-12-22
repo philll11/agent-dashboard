@@ -119,7 +119,8 @@ export type ExportParams = { dataset: Dataset, format: ExportFormat,
  */
 days?: Days | null, filters: Filters, 
 /**
- * For sessions: text the session's title, id or project name contains, in any case.
+ * For sessions: words that the session's title, id, project and folders contain between
+ * them, in any case. For projects: words that the project's name and folders contain.
  */
 search?: string | null, 
 /**
@@ -486,7 +487,11 @@ path?: string | null, };
 /**
  * One project's totals.
  */
-export type ProjectRow = { project: Project, sessions: number, lastMs: number, totals: Totals, 
+export type ProjectRow = { project: Project, 
+/**
+ * The git worktrees its sessions ran in, by name.
+ */
+worktrees: Array<Worktree>, sessions: number, lastMs: number, totals: Totals, 
 /**
  * Its API-equivalent cost on each day it has priced requests.
  */
@@ -501,6 +506,10 @@ export type Provenance = "official" | "recorded" | "experimental";
  * `session`: everything about one session.
  */
 export type SessionDetail = { id: string, title?: string | null, project: Project, 
+/**
+ * The git worktree it ran in.
+ */
+worktree?: Worktree | null, 
 /**
  * The session's transcript, while Claude Code keeps it.
  */
@@ -555,7 +564,11 @@ id: string,
 /**
  * `claude-code`, `copilot-cli` or `copilot-vscode`.
  */
-agent: string, title?: string | null, project: Project, firstMs: number, lastMs: number, 
+agent: string, title?: string | null, project: Project, 
+/**
+ * The git worktree it ran in.
+ */
+worktree?: Worktree | null, firstMs: number, lastMs: number, 
 /**
  * Highest cost first.
  */
@@ -585,7 +598,7 @@ total: number, rows: Array<SessionRow>, };
  */
 export type SessionsParams = { days: Days, filters: Filters, 
 /**
- * Text the session's title, id or project name contains, in any case.
+ * Words that the session's title, id, project and folders contain between them, in any case.
  */
 search?: string | null, offset: number, limit: number, };
 
@@ -807,3 +820,12 @@ expired: boolean, };
  * A plan window, with its readings since it started and its pace.
  */
 export type WindowView = { reading: WindowReading, startMs?: number | null, series: Array<UsePoint>, pace?: Pace | null, };
+
+/**
+ * A git worktree, whose sessions count with its repository's project (ADR 0018).
+ */
+export type Worktree = { name: string, 
+/**
+ * The folder the sessions ran in: the worktree's, or one inside it.
+ */
+path: string, };

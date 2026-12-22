@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SessionRow, Totals } from "@agent-dashboard/protocol";
 
-import { isRunning, latestSession, relation, RUNNING_MS } from "./sessions";
+import { isRunning, latestSession, placeOf, relation, RUNNING_MS } from "./sessions";
 
 const NOW = Date.parse("2026-10-09T23:15:00Z");
 const MINUTE = 60_000;
@@ -113,6 +113,19 @@ describe("the latest session in the project VS Code has open", () => {
       here: false,
     });
     expect(latestSession([], { folders: ["/home/you/code/app"], ...POSIX })).toBeUndefined();
+  });
+
+  it("goes by the git worktree a session ran in, not its repository", () => {
+    const gate: SessionRow = {
+      ...row("gate", "/home/you/code/app", NOW - MINUTE),
+      worktree: { name: "gate", path: "/home/you/code/.worktrees/gate" },
+    };
+    const inWorktree = { folders: ["/home/you/code/.worktrees/gate"], ...POSIX };
+    expect(latestSession([app, other, gate], inWorktree)).toEqual({ row: gate, here: true });
+    const inRepository = { folders: ["/home/you/code/app"], ...POSIX };
+    expect(latestSession([app, gate], inRepository)?.row).toBe(app);
+    expect(placeOf(gate)).toBe("gate · gate");
+    expect(placeOf(app)).toBe("app");
   });
 
   it("goes by the last request, not the start", () => {

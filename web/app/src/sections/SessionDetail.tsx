@@ -33,7 +33,7 @@ import {
   tokensOf,
   useSeries,
 } from "./common";
-import { isRunning } from "../sessions";
+import { isRunning, placeOf } from "../sessions";
 import { OwnFigure, unpriced } from "./Sessions";
 
 /** How the agent was started, as the session's heading says it. */
@@ -230,7 +230,7 @@ function Heading({ detail }: { detail: Detail }) {
       <div className="detail-titles">
         <h1>{detail.title ?? "Untitled session"}</h1>
         <span className="detail-meta">
-          <span className="mono project-name">{detail.project.name}</span>
+          <span className="mono project-name">{placeOf(detail)}</span>
           <span>{span}</span>
           <span>{duration(detail.lastMs - detail.firstMs)}</span>
           {version && <span>{version}</span>}

@@ -10,7 +10,7 @@ use crate::tokens::Tokens;
 use crate::usage_endpoint::Outcome;
 
 /// A project recorded in the history.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProjectKey(pub(super) i64);
 
 /// A session recorded in the history.
@@ -199,6 +199,40 @@ impl<'conn> Writer<'conn> {
             .query_row([path], |row| row.get(0))
             .optional()?;
         Ok(id.map(ProjectKey))
+    }
+
+    /// Records that `project`'s working folder has been looked at, and the repository's project
+    /// it counts with when it is in a worktree.
+    ///
+    /// What counts with a project always counts with one that counts with no other, so that
+    /// reading the history takes one step.
+    ///
+    /// # Errors
+    ///
+    /// SQLite errors.
+    pub fn project_checked(
+        &mut self,
+        project: ProjectKey,
+        repository: Option<ProjectKey>,
+    ) -> Result<(), HistoryError> {
+        self.tx
+            .prepare_cached("UPDATE projects SET worktree_checked = 1 WHERE id = ?1")?
+            .execute([project.0])?;
+        let Some(repository) = repository else {
+            return Ok(());
+        };
+        let repository: i64 = self
+            .tx
+            .prepare_cached("SELECT coalesce(repository, id) FROM projects WHERE id = ?1")?
+            .query_row([repository.0], |row| row.get(0))?;
+        if repository != project.0 {
+            self.tx
+                .prepare_cached(
+                    "UPDATE projects SET repository = ?2 WHERE id = ?1 OR repository = ?1",
+                )?
+                .execute([project.0, repository])?;
+        }
+        Ok(())
     }
 
     /// Records a session of a project in `agent`, identified by the agent's session id, which

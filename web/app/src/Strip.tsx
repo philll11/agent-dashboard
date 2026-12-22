@@ -23,7 +23,7 @@ import type { Host } from "./host";
 import { COST_WORDS, costText, onlyPrompts, tokensOf } from "./sections/common";
 import { StatusLineDialog } from "./sections/dialogs";
 import { LevelIcon } from "./sections/provenance";
-import { isRunning, latestSession } from "./sessions";
+import { isRunning, latestSession, placeOf } from "./sessions";
 import { Clock, Warning } from "./ui/icons";
 import { toTop } from "./ui/scroll";
 import { useNow } from "./ui/time";
@@ -474,7 +474,7 @@ function SessionCell({
             "Latest session in this project"
           ) : (
             <>
-              Latest session · <span className="mono strip-project">{row.project.name}</span>
+              Latest session · <span className="mono strip-project">{placeOf(row)}</span>
             </>
           )}
         </span>

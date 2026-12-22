@@ -4,7 +4,7 @@
 //! added up in US dollars; totals say which kinds they hold (ADR 0015). Requests with neither are
 //! counted apart as unpriced, so that a missing price never shows as free.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use jiff::civil::{Date, Weekday};
 use jiff::tz::TimeZone;
@@ -421,6 +421,8 @@ pub fn sessions_matching(
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProjectTotals {
     pub project: ProjectKey,
+    /// The git worktrees among the folders its sessions ran in, by the project of each.
+    pub worktrees: BTreeSet<ProjectKey>,
     pub sessions: u64,
     pub last_ms: i64,
     pub totals: Totals,
@@ -446,6 +448,7 @@ pub fn by_project(
             (
                 ProjectTotals {
                     project: request.project,
+                    worktrees: BTreeSet::new(),
                     sessions: 0,
                     last_ms: request.timestamp_ms,
                     totals: Totals::default(),
@@ -454,6 +457,9 @@ pub fn by_project(
             )
         });
         entry.last_ms = entry.last_ms.max(request.timestamp_ms);
+        if request.folder != request.project {
+            entry.worktrees.insert(request.folder);
+        }
         entry.totals.add(request, price(table, request));
         sessions.insert(request.session);
     })?;
@@ -589,6 +595,7 @@ pub fn summary(
                 ProjectSummary {
                     totals: ProjectTotals {
                         project: request.project,
+                        worktrees: BTreeSet::new(),
                         sessions: 0,
                         last_ms: request.timestamp_ms,
                         totals: Totals::default(),
@@ -599,6 +606,9 @@ pub fn summary(
             )
         });
         project.totals.last_ms = project.totals.last_ms.max(request.timestamp_ms);
+        if request.folder != request.project {
+            project.totals.worktrees.insert(request.folder);
+        }
         project.totals.totals.add(request, cost);
         if let Some(cost) = cost {
             *project.daily_cost.entry(day).or_default() += cost.total();

@@ -121,6 +121,8 @@ interface Subagent {
 interface Session {
   title: string;
   project: string;
+  /** The git worktree of the project it ran in, where Claude Code makes them. */
+  worktree?: string;
   day: string;
   start: string;
   minutes: number;
@@ -270,6 +272,7 @@ const NAMED: Session[] = [
   {
     title: "Schema for limit snapshots",
     project: "agent-dashboard",
+    worktree: "limit-schema",
     day: "2026-10-08",
     start: "09:05",
     minutes: 160,
@@ -461,7 +464,10 @@ function workingFolder(cwd: string, options: Options): string {
 function writeSession(root: string, session: Session, options: Options, next: () => number): void {
   const project = PROJECTS[session.project];
   if (!project) throw new Error(`no project ${session.project}`);
-  const cwd = workingFolder(project.cwd, options);
+  const cwd = workingFolder(
+    session.worktree ? `${project.cwd}/.claude/worktrees/${session.worktree}` : project.cwd,
+    options,
+  );
   const id = uuid(next);
   const folder = join(root, "projects", transcriptFolder(cwd));
   const startMs = at(session.day, session.start);

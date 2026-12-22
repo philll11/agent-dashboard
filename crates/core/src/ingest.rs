@@ -18,7 +18,7 @@ use crate::roots::DataRoot;
 use crate::transcript::{
     self, ModelUsage, Parser, Read, Record, RequestRecord, SessionDetails, Transcript,
 };
-use crate::{copilot, stats_cache, vscode};
+use crate::{copilot, stats_cache, vscode, worktree};
 
 /// How much of a transcript one read takes in, so that a large transcript is written in parts.
 const CHUNK_BYTES: u64 = 8 << 20;
@@ -47,6 +47,8 @@ pub struct Report {
     pub changed_between: Option<(i64, i64)>,
     /// Lines that this version cannot read.
     pub unreadable_lines: u64,
+    /// Projects found to be git worktrees, which count with their repository from then on.
+    pub worktrees_found: u64,
     /// Days with tokens from Claude Code's statistics, summed over the data roots.
     pub daily_totals: u64,
     /// Files that could not be read, such as a transcript Claude Code deleted meanwhile, with the
@@ -358,7 +360,38 @@ fn read_transcripts(
         })
     })?;
     report.stopped = flow.is_break();
+    if !report.stopped {
+        report.worktrees_found = find_worktrees(history)?;
+    }
     Ok(report)
+}
+
+/// Looks at the working folder of every project not looked at before, and has those in git
+/// worktrees count with their repository; says how many were. Looking once, soon after a
+/// session's first request, finds a worktree while it is still there.
+fn find_worktrees(history: &mut History) -> Result<u64, HistoryError> {
+    let unchecked = history.unchecked_projects()?;
+    if unchecked.is_empty() {
+        return Ok(0);
+    }
+    let checked: Vec<(ProjectKey, Option<String>)> = unchecked
+        .into_iter()
+        .map(|(project, folder)| (project, worktree::main_checkout(&folder)))
+        .collect();
+    history.write(|w| {
+        let mut found = 0;
+        for (project, main) in &checked {
+            let repository = match main {
+                Some(main) => {
+                    found += 1;
+                    Some(project_of(w, Some(main))?)
+                }
+                None => None,
+            };
+            w.project_checked(*project, repository)?;
+        }
+        Ok(found)
+    })
 }
 
 /// Reads changed transcripts, taking the next one nobody has taken yet, until none is left or
