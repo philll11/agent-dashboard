@@ -147,7 +147,7 @@ fn moment(ms: i64, zone: &TimeZone, now_ms: i64) -> String {
     let zoned = |ms: i64| {
         Timestamp::from_millisecond(ms)
             .unwrap_or_default()
-            .to_zoned(zone.clone())
+            .to_zoned_datetime(zone.clone())
     };
     when(&zoned(ms), &zoned(now_ms))
 }

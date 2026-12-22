@@ -404,7 +404,7 @@ impl PriceTable {
         let model = self.model(model_id)?;
         let day = Timestamp::from_millisecond(timestamp_ms)
             .ok()?
-            .to_zoned(TimeZone::UTC)
+            .to_zoned_datetime(TimeZone::UTC)
             .date();
         model
             .periods

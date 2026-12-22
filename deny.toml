@@ -17,7 +17,6 @@ targets = [
 version = 2
 yanked = "deny"
 ignore = [
-  { id = "RUSTSEC-2024-0370", reason = "proc-macro-error, unmaintained, runs only at build time, for the GTK 3 bindings that Tauri 2 uses on Linux; nothing maintained replaces them in Tauri 2" },
   { id = "RUSTSEC-2026-0370", reason = "zvariant, unmaintained as a crate of its own since zbus took it in; tauri-plugin-opener and tauri-plugin-single-instance use zbus 5 on Linux, and none of their releases moves past it" },
   { id = "RUSTSEC-2026-0371", reason = "zbus_names, unmaintained as a crate of its own since zbus took it in; tauri-plugin-opener and tauri-plugin-single-instance use zbus 5 on Linux, and none of their releases moves past it" },
   { id = "RUSTSEC-2026-0372", reason = "zvariant_derive, unmaintained as a crate of its own since zbus took it in; tauri-plugin-opener and tauri-plugin-single-instance use zbus 5 on Linux, and none of their releases moves past it" },

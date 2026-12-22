@@ -155,7 +155,7 @@ fn span(app: &App, history: &History, params: &ExportParams) -> Result<(Date, Da
         history
             .first_request_ms()?
             .and_then(|ms| Timestamp::from_millisecond(ms).ok())
-            .map_or(today, |at| at.to_zoned(app.zone.clone()).date())
+            .map_or(today, |at| at.to_zoned_datetime(app.zone.clone()).date())
     };
     Ok((first, today))
 }

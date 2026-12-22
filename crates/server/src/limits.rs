@@ -189,6 +189,6 @@ pub fn sentence(clause: &str) -> String {
 
 fn at(app: &App, ms: i64) -> String {
     Timestamp::from_millisecond(ms)
-        .map(|at| when(&at.to_zoned(app.zone.clone()), &app.now_zoned()))
+        .map(|at| when(&at.to_zoned_datetime(app.zone.clone()), &app.now_zoned()))
         .unwrap_or_default()
 }

@@ -681,7 +681,12 @@ fn resets_when(app: &App, limit: &LimitSnapshot) -> String {
     limit
         .resets_at_ms
         .and_then(|ms| Timestamp::from_millisecond(ms).ok())
-        .map(|at| format!(" resets {}", when(&at.to_zoned(app.zone.clone()), &now)))
+        .map(|at| {
+            format!(
+                " resets {}",
+                when(&at.to_zoned_datetime(app.zone.clone()), &now)
+            )
+        })
         .unwrap_or_default()
 }
 

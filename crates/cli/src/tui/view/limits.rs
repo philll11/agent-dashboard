@@ -8,7 +8,7 @@ use agent_dashboard_server::glance::in_order;
 use agent_dashboard_server::protocol::{
     Endpoint, FiveHourWindow, Level, Limits, Provenance, StatusLine, WindowReading, WindowView,
 };
-use jiff::{Timestamp, Zoned};
+use jiff::{Timestamp, ZonedDateTime};
 use ratatui::style::Style;
 
 use super::{KEYS, footer, header, notice, scrolled};
@@ -108,10 +108,10 @@ fn level(theme: Theme, reading: &WindowReading) -> Option<(Style, &'static str)>
     }
 }
 
-fn zoned(state: &State, ms: i64) -> Option<Zoned> {
+fn zoned(state: &State, ms: i64) -> Option<ZonedDateTime> {
     Timestamp::from_millisecond(ms)
         .ok()
-        .map(|at| at.to_zoned(state.zone()))
+        .map(|at| at.to_zoned_datetime(state.zone()))
 }
 
 /// How a note on readings names where they come from.
@@ -178,7 +178,7 @@ pub fn overview_box(c: &mut Canvas, state: &State, top: i32) {
     c.boxed((0, top, c.w, 5), Some("Plan limits"), Some((&note, style)));
     let meter_length = if wide { 30 } else { 16 };
     let label_end = if wide { 22 } else { 18 };
-    let now = state.now.to_zoned(state.zone());
+    let now = state.now.to_zoned_datetime(state.zone());
     for (row, reading) in (0..).zip(first_of_each(&readings, 3)) {
         let y = top + 1 + row;
         c.text(2, y, &short_name(reading, wide), theme.text());
@@ -360,7 +360,7 @@ fn since(state: &State, view: &WindowView) -> Option<String> {
         view.pace.map_or(view.start_ms?, |pace| pace.since_ms)
     };
     let at = zoned(state, ms)?;
-    let now = state.now.to_zoned(state.zone());
+    let now = state.now.to_zoned_datetime(state.zone());
     Some(if at.date() == now.date() {
         format!("since {}", clock(&at))
     } else {
@@ -377,7 +377,7 @@ fn pace_text(state: &State, view: &WindowView) -> Option<String> {
     Some(
         match pace.limit_reached_ms.and_then(|ms| zoned(state, ms)) {
             Some(at) => {
-                let now = state.now.to_zoned(state.zone());
+                let now = state.now.to_zoned_datetime(state.zone());
                 if at.date() == now.date() {
                     format!(
                         "you reach the limit around {} (estimate)",
@@ -397,13 +397,13 @@ fn pace_text(state: &State, view: &WindowView) -> Option<String> {
 }
 
 /// A moment to the nearest quarter hour, as estimates say it.
-fn rounded(at: &Zoned) -> Zoned {
+fn rounded(at: &ZonedDateTime) -> ZonedDateTime {
     let quarter = 15 * 60_000;
     let ms = at.timestamp().as_millisecond();
     let rounded = (ms + quarter / 2).div_euclid(quarter) * quarter;
     Timestamp::from_millisecond(rounded).map_or_else(
         |_| at.clone(),
-        |stamp| stamp.to_zoned(at.time_zone().clone()),
+        |stamp| stamp.to_zoned_datetime(at.time_zone().clone()),
     )
 }
 
@@ -639,7 +639,7 @@ fn windows_box(
 
 fn resets_text(state: &State, view: &WindowView, wide: bool) -> String {
     let reading = &view.reading;
-    let now = state.now.to_zoned(state.zone());
+    let now = state.now.to_zoned_datetime(state.zone());
     if reading.expired {
         return "No reading since it reset".to_owned();
     }

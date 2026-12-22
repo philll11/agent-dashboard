@@ -237,7 +237,7 @@ impl Answers {
         let first_day = history
             .first_request_ms()?
             .and_then(|ms| Timestamp::from_millisecond(ms).ok())
-            .map(|at| at.to_zoned(app.zone.clone()).date().to_string());
+            .map(|at| at.to_zoned_datetime(app.zone.clone()).date().to_string());
         let limits = history
             .latest_limits()?
             .iter()
@@ -549,7 +549,7 @@ impl Answers {
         let day = |ms: i64| {
             Timestamp::from_millisecond(ms)
                 .ok()
-                .map(|at| at.to_zoned(app.zone.clone()).date().to_string())
+                .map(|at| at.to_zoned_datetime(app.zone.clone()).date().to_string())
         };
         let dismissed = history
             .settings()?

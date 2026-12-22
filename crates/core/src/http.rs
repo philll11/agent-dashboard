@@ -44,6 +44,11 @@ pub struct Answer {
 pub fn get(request: &Get<'_>) -> Result<Answer, String> {
     use ureq::tls::{RootCerts, TlsConfig};
 
+    #[expect(
+        deprecated,
+        reason = "ring has no post-quantum key exchange; aws-lc-rs has, but needs a C toolchain for every target"
+    )]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .https_only(true)
         .max_redirects(0)
@@ -57,9 +62,7 @@ pub fn get(request: &Get<'_>) -> Result<Answer, String> {
         .tls_config(
             TlsConfig::builder()
                 .root_certs(RootCerts::PlatformVerifier)
-                .unversioned_rustls_crypto_provider(Arc::new(
-                    rustls::crypto::ring::default_provider(),
-                ))
+                .unversioned_rustls_crypto_provider(provider)
                 .build(),
         )
         .build()

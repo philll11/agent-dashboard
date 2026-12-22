@@ -5,6 +5,7 @@ mod fixture;
 
 use std::cell::RefCell;
 use std::io::{self, Write};
+use std::num::NonZeroU16;
 use std::rc::Rc;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -84,9 +85,14 @@ fn shown(state: &State) -> String {
         .draw(|frame| super::view::draw(frame.buffer_mut(), state))
         .expect("drawing into memory cannot fail");
     drop(terminal);
-    let mut parser = vt100::Parser::new(state.height, state.width, 0);
+    let mut parser = vt100::Parser::new(cells(state.height), cells(state.width), 0);
     parser.process(&received.0.borrow());
     describe(parser.screen())
+}
+
+/// A terminal's height or width as the emulator takes it.
+fn cells(count: u16) -> NonZeroU16 {
+    NonZeroU16::new(count).expect("a terminal has rows and columns")
 }
 
 fn colour(colour: vt100::Color) -> Option<String> {
@@ -103,10 +109,10 @@ fn describe(screen: &vt100::Screen) -> String {
     let mut text = Vec::new();
     let mut marks = Vec::new();
     let mut legend: Vec<String> = Vec::new();
-    for row in 0..rows {
+    for row in 0..rows.get() {
         let mut line = String::new();
         let mut styled = String::new();
-        for column in 0..columns {
+        for column in 0..columns.get() {
             let Some(cell) = screen.cell(row, column) else {
                 continue;
             };

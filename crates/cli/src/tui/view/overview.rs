@@ -238,7 +238,7 @@ fn stale_limits(state: &State) -> Option<Notice> {
     }
     let newest = limits.iter().map(|reading| reading.observed_ms).max()?;
     let since = jiff::Timestamp::from_millisecond(newest)
-        .map(|at| day_label(at.to_zoned(state.zone()).date()))
+        .map(|at| day_label(at.to_zoned_datetime(state.zone()).date()))
         .ok()?;
     let endpoint_on = state.limits().is_some_and(|limits| limits.endpoint.enabled);
     Some(Notice {

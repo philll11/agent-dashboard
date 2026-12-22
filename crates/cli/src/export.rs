@@ -108,7 +108,7 @@ pub fn run(
                 .ok()
                 .flatten()
                 .and_then(|ms| Timestamp::from_millisecond(ms).ok())
-                .map_or(last, |at| at.to_zoned(app.zone.clone()).date())
+                .map_or(last, |at| at.to_zoned_datetime(app.zone.clone()).date())
                 .min(last)
         });
         Some(Days {

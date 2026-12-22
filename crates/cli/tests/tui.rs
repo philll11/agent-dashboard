@@ -5,6 +5,7 @@
 mod common;
 
 use std::io::{Read, Write};
+use std::num::NonZeroU16;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -18,6 +19,11 @@ const WAIT: Duration = Duration::from_secs(60);
 
 /// A terminal's question for where its cursor is, which Windows' pseudo console asks as it starts.
 const CURSOR_QUESTION: &[u8] = b"\x1b[6n";
+
+/// A terminal's height or width as the emulator takes it.
+fn cells(count: u16) -> NonZeroU16 {
+    NonZeroU16::new(count).expect("a terminal has rows and columns")
+}
 
 struct Terminal {
     master: Box<dyn MasterPty + Send>,
@@ -99,7 +105,7 @@ impl Terminal {
             input,
             output,
             child,
-            screen: vt100::Parser::new(rows, cols, 0),
+            screen: vt100::Parser::new(cells(rows), cells(cols), 0),
             tail: Vec::new(),
         }
     }
@@ -176,7 +182,7 @@ impl Terminal {
                 pixel_height: 0,
             })
             .expect("the terminal resizes");
-        self.screen.screen_mut().set_size(rows, cols);
+        self.screen.screen_mut().set_size(cells(rows), cells(cols));
     }
 
     /// Waits for the program to end, reading what it writes meanwhile, and returns whether it
@@ -274,8 +280,8 @@ fn without_colour_the_dashboard_keeps_to_the_terminals_own() {
     terminal.wait_for("Read just now");
     let screen = terminal.screen.screen();
     let (rows, cols) = screen.size();
-    for row in 0..rows {
-        for col in 0..cols {
+    for row in 0..rows.get() {
+        for col in 0..cols.get() {
             let cell = screen.cell(row, col).expect("a cell on the screen");
             assert_eq!(
                 (cell.fgcolor(), cell.bgcolor()),

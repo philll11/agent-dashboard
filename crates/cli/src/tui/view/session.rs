@@ -5,7 +5,7 @@
 
 use agent_dashboard_server::fmt::{clock, compact, day_label, duration, grouped, money};
 use agent_dashboard_server::protocol::{Credit, Initiators, SessionDetail, Totals, WhoRow};
-use jiff::{Timestamp, Zoned};
+use jiff::{Timestamp, ZonedDateTime};
 
 use super::overview::{cost_text, tokens_of};
 use super::{agent_name, cost_label, footer, header, provenance, scrolled, series_of};
@@ -160,10 +160,10 @@ pub fn draw(c: &mut Canvas, state: &State) {
     );
 }
 
-fn zoned(state: &State, ms: i64) -> Option<Zoned> {
+fn zoned(state: &State, ms: i64) -> Option<ZonedDateTime> {
     Timestamp::from_millisecond(ms)
         .ok()
-        .map(|at| at.to_zoned(state.zone()))
+        .map(|at| at.to_zoned_datetime(state.zone()))
 }
 
 /// From when to when: `Sat 10 Oct 13:42–14:54`, or across days with both days.
