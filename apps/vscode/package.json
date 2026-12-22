@@ -2,7 +2,7 @@
   "name": "agent-dashboard",
   "displayName": "Dashboard for Coding Agents",
   "description": "See how you use Claude Code, GitHub Copilot CLI and GitHub Copilot in VS Code: plan limits, usage, cost and where it goes.",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "publisher": "philll11",
   "license": "MIT",
   "icon": "media/icon.png",
