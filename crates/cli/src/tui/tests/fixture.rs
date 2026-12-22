@@ -286,7 +286,7 @@ impl Random {
 }
 
 fn ms(at: &str) -> i64 {
-    at.parse::<jiff::Zoned>()
+    at.parse::<jiff::ZonedDateTime>()
         .map(|at| at.timestamp().as_millisecond())
         .unwrap_or_default()
 }
@@ -433,7 +433,7 @@ impl Fixture {
 
     fn at(&self, day: Date, hour: i8, minute: i8) -> i64 {
         day.at(hour, minute, 0, 0)
-            .to_zoned(self.zone.clone())
+            .to_zoned_datetime(self.zone.clone())
             .map_or(0, |at| at.timestamp().as_millisecond())
     }
 

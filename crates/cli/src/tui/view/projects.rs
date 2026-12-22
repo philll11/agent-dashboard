@@ -342,7 +342,7 @@ fn project_line(c: &mut Canvas, state: &State, row: &Row<'_>, y: i32, columns: &
     if columns.wide {
         let last = Timestamp::from_millisecond(figures.last_ms)
             .map(|at| {
-                let at = at.to_zoned(state.zone());
+                let at = at.to_zoned_datetime(state.zone());
                 format!("{} {}", day_label(at.date()), clock(&at))
             })
             .unwrap_or_default();

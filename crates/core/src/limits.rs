@@ -51,7 +51,12 @@ pub fn window_start_ms(window: &str, resets_at_ms: i64) -> i64 {
         FIVE_HOUR => resets_at_ms - FIVE_HOURS_MS,
         MONTHLY | SPEND_LIMIT => jiff::Timestamp::from_millisecond(resets_at_ms)
             .ok()
-            .and_then(|resets| resets.to_zoned(TimeZone::UTC).checked_sub(1.month()).ok())
+            .and_then(|resets| {
+                resets
+                    .to_zoned_datetime(TimeZone::UTC)
+                    .checked_sub(1.month())
+                    .ok()
+            })
             .map_or(resets_at_ms - 30 * DAY_MS, |start| {
                 start.timestamp().as_millisecond()
             }),

@@ -146,13 +146,11 @@ fn build(app: &AppHandle) -> tauri::Result<TrayIcon> {
     #[cfg(target_os = "macos")]
     let builder = {
         let template = icon::template(TEMPLATE_SIZE);
-        builder
-            .icon(Image::new_owned(
-                template.pixels,
-                TEMPLATE_SIZE,
-                TEMPLATE_SIZE,
-            ))
-            .icon_as_template(true)
+        builder.icon_templated(Image::new_owned(
+            template.pixels,
+            TEMPLATE_SIZE,
+            TEMPLATE_SIZE,
+        ))
     };
     #[cfg(not(target_os = "macos"))]
     let builder = {

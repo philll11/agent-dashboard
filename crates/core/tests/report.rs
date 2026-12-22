@@ -453,7 +453,7 @@ fn days_add_up_by_week_and_by_month() {
     let mut fixture = Fixture::new();
     let app = fixture.app;
     let at = |day: Date| {
-        day.to_zoned(TimeZone::UTC)
+        day.to_zoned_datetime(TimeZone::UTC)
             .unwrap()
             .timestamp()
             .as_millisecond()

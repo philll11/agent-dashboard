@@ -381,7 +381,7 @@ fn limits_lines(app: &App, history: &History) -> Vec<Line> {
 fn import_line(app: &App, history: &History) -> Option<Line> {
     if let Ok(Some(done)) = history.import(CLAUDE_USAGE) {
         let day = Timestamp::from_millisecond(done.imported_ms)
-            .map(|at| short_date(at.to_zoned(app.zone.clone()).date()))
+            .map(|at| short_date(at.to_zoned_datetime(app.zone.clone()).date()))
             .unwrap_or_default();
         return Some(Line {
             mark: Mark::Good,

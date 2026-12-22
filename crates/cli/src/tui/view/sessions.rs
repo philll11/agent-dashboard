@@ -238,7 +238,7 @@ fn session_row(c: &mut Canvas, state: &State, row: &SessionRow, y: i32, columns:
         );
     }
     let started = Timestamp::from_millisecond(row.first_ms)
-        .map(|at| day_time(&at.to_zoned(state.zone())))
+        .map(|at| day_time(&at.to_zoned_datetime(state.zone())))
         .unwrap_or_default();
     c.text(columns.started, y, &started, theme.muted());
     let Some([length, subagents, requests, cost, own]) = columns.figures else {

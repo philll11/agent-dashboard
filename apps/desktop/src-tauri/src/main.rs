@@ -45,7 +45,7 @@ fn main() {
                 .format(|out, message, record| {
                     out.finish(format_args!(
                         "{} {} {}: {message}",
-                        jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S %:z"),
+                        jiff::ZonedDateTime::now().strftime("%Y-%m-%d %H:%M:%S %:z"),
                         record.level(),
                         record.target(),
                     ));

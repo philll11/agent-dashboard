@@ -16,7 +16,7 @@ use agent_dashboard_server::protocol::{
     FiveHourWindow, Level, Limits, Provenance, WindowReading, WindowView,
 };
 use jiff::tz::TimeZone;
-use jiff::{Timestamp, Zoned};
+use jiff::{Timestamp, ZonedDateTime};
 use serde::Serialize;
 
 use crate::prompt;
@@ -129,10 +129,10 @@ fn at(ms: i64) -> Option<String> {
         .map(|at| at.to_string())
 }
 
-fn zoned(app: &App, ms: i64) -> Option<Zoned> {
+fn zoned(app: &App, ms: i64) -> Option<ZonedDateTime> {
     Timestamp::from_millisecond(ms)
         .ok()
-        .map(|at| at.to_zoned(app.zone.clone()))
+        .map(|at| at.to_zoned_datetime(app.zone.clone()))
 }
 
 /// A five-hour window's span: `Sat 10 Oct 09:20–14:20`, or across midnight
@@ -141,7 +141,7 @@ pub fn five_hour_span(zone: &TimeZone, window: &FiveHourWindow) -> String {
     let at = |ms: i64| {
         Timestamp::from_millisecond(ms)
             .ok()
-            .map(|at| at.to_zoned(zone.clone()))
+            .map(|at| at.to_zoned_datetime(zone.clone()))
     };
     let (Some(start), Some(end)) = (at(window.start_ms), at(window.resets_at_ms)) else {
         return String::new();

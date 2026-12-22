@@ -17,7 +17,7 @@ use agent_dashboard_core::roots::{
 use agent_dashboard_core::usage_endpoint::LoginSource;
 use jiff::civil::{Date, Weekday};
 use jiff::tz::TimeZone;
-use jiff::{Timestamp, Zoned};
+use jiff::{Timestamp, ZonedDateTime};
 
 /// The environment variable that moves the history to another file, for a portable setup or a
 /// test.
@@ -234,8 +234,8 @@ impl App {
     }
 
     #[must_use]
-    pub fn now_zoned(&self) -> Zoned {
-        self.now.to_zoned(self.zone.clone())
+    pub fn now_zoned(&self) -> ZonedDateTime {
+        self.now.to_zoned_datetime(self.zone.clone())
     }
 
     /// The same app as it is at `now`, for work that outlives a moment, such as a server.

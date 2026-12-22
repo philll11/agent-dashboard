@@ -3,6 +3,22 @@
 Every release of agent-dashboard, called claude-dashboard before version 2, newest first.
 A release's notes on GitHub come from its section here.
 
+## Version 2.1.1 (2026-12-23)
+
+Prices for the newest Claude models, and libraries past their security advisories.
+Every surface has the same version number.
+The binaries are not signed.
+
+### What is new
+
+- **Prices for Claude Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2**, with the fast-mode prices of Opus 5.6, Fable 5.2 and Mythos 5.2.
+  They come with the program, so a copy whose daily price check is off prices these models too.
+
+### Changed
+
+- The libraries inside are past their security advisories: `serde_json` (RUSTSEC-2026-0649, 0650 and 0659), `url` (RUSTSEC-2026-0592), `cookie` (RUSTSEC-2026-0594), and `zip` in the desktop app's updater (RUSTSEC-2026-0545 and 0548 among others).
+- The desktop app is built with Tauri 2.13, and dates and time zones come from jiff 1.1, with the same figures in every report.
+
 ## Version 2.1.0 (2026-11-12)
 
 GitHub Copilot in VS Code joins Claude Code and Copilot CLI as a third agent.

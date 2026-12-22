@@ -231,7 +231,7 @@ fn history_changed(app: &App, client: &Notify, between: Option<(i64, i64)>) {
     };
     let day = |ms: i64| {
         Timestamp::from_millisecond(ms)
-            .map(|at| at.to_zoned(app.zone.clone()).date().to_string())
+            .map(|at| at.to_zoned_datetime(app.zone.clone()).date().to_string())
             .unwrap_or_default()
     };
     notify(

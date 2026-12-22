@@ -131,7 +131,7 @@ impl Range {
     #[must_use]
     pub fn days(first: Date, last: Date, zone: &TimeZone) -> Self {
         let start = |day: Date| {
-            day.to_zoned(zone.clone())
+            day.to_zoned_datetime(zone.clone())
                 .map_or(i64::MIN, |zoned| zoned.timestamp().as_millisecond())
         };
         let end = last.tomorrow().map_or(i64::MAX, start);
@@ -241,7 +241,7 @@ pub fn by_day(
         let Ok(at) = Timestamp::from_millisecond(request.timestamp_ms) else {
             return;
         };
-        days.entry(at.to_zoned(zone.clone()).date())
+        days.entry(at.to_zoned_datetime(zone.clone()).date())
             .or_default()
             .entry(request.model.to_owned())
             .or_default()
@@ -572,7 +572,7 @@ pub fn summary(
         let Ok(at) = Timestamp::from_millisecond(request.timestamp_ms) else {
             return;
         };
-        let day = at.to_zoned(zone.clone()).date();
+        let day = at.to_zoned_datetime(zone.clone()).date();
         let cost = price(table, request);
         totals.add(request, cost);
         days.entry(day)

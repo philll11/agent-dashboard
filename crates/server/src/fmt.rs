@@ -1,7 +1,7 @@
 //! Numbers, money, dates and ages as the design writes them.
 
 use jiff::civil::{Date, Weekday};
-use jiff::{Timestamp, Zoned};
+use jiff::{Timestamp, ZonedDateTime};
 
 /// A count with thousands separators: `2,775`.
 #[must_use]
@@ -105,13 +105,13 @@ pub fn day_label(day: Date) -> String {
 
 /// A moment as its day of the month and time: `10 Oct 13:42`.
 #[must_use]
-pub fn day_time(at: &Zoned) -> String {
+pub fn day_time(at: &ZonedDateTime) -> String {
     format!("{} {} {}", at.day(), &month(at.date())[..3], clock(at))
 }
 
 /// A moment as a day and time: `Today 11:30`, or `Fri 9 Oct 16:05` on another day.
 #[must_use]
-pub fn day_and_time(at: &Zoned, now: &Zoned) -> String {
+pub fn day_and_time(at: &ZonedDateTime, now: &ZonedDateTime) -> String {
     if at.date() == now.date() {
         format!("Today {}", clock(at))
     } else {
@@ -122,7 +122,7 @@ pub fn day_and_time(at: &Zoned, now: &Zoned) -> String {
 /// When a plan window resets: `Resets 14:20, in 2 h 05 min` within a day, and
 /// `Resets Thu 15 Oct, 09:00` after that.
 #[must_use]
-pub fn resets(at: &Zoned, now: &Zoned) -> String {
+pub fn resets(at: &ZonedDateTime, now: &ZonedDateTime) -> String {
     let when = if at.date() == now.date() {
         clock(at)
     } else {
@@ -161,7 +161,7 @@ pub fn weekday_name(weekday: Weekday) -> &'static str {
 
 /// A moment's time of day: `14:20`.
 #[must_use]
-pub fn clock(at: &Zoned) -> String {
+pub fn clock(at: &ZonedDateTime) -> String {
     format!("{:02}:{:02}", at.hour(), at.minute())
 }
 
@@ -190,7 +190,7 @@ fn month(day: Date) -> &'static str {
 /// When something happens, from `now`'s point of view: `14:20` today, `Thu 09:00` within a week,
 /// and `15 Oct 09:00` after that.
 #[must_use]
-pub fn when(at: &Zoned, now: &Zoned) -> String {
+pub fn when(at: &ZonedDateTime, now: &ZonedDateTime) -> String {
     let time = clock(at);
     let days = (at.date() - now.date()).get_days();
     if days == 0 {
@@ -274,12 +274,12 @@ mod tests {
     }
 
     /// The moments of a section of the examples, in its time zone, with its now.
-    fn moments(section: &Value) -> (impl Fn(&Value) -> Zoned + '_, Zoned) {
+    fn moments(section: &Value) -> (impl Fn(&Value) -> ZonedDateTime + '_, ZonedDateTime) {
         let zone = jiff::tz::TimeZone::get(section["timeZone"].as_str().unwrap()).unwrap();
         let at = move |ms: &Value| {
             Timestamp::from_millisecond(ms.as_i64().unwrap())
                 .unwrap()
-                .to_zoned(zone.clone())
+                .to_zoned_datetime(zone.clone())
         };
         let now = at(&section["nowMs"]);
         (at, now)
@@ -303,7 +303,7 @@ mod tests {
             assert_eq!(month_year(day), pair[1], "{pair}");
         }
         for (section, format) in [
-            ("when", when as fn(&Zoned, &Zoned) -> String),
+            ("when", when as fn(&ZonedDateTime, &ZonedDateTime) -> String),
             ("resets", resets),
             ("dayAndTime", day_and_time),
         ] {
@@ -316,7 +316,7 @@ mod tests {
 
     #[test]
     fn a_moment_reads_as_its_day_and_time() {
-        let at: Zoned = "2026-10-10T13:42:00+13:00[Pacific/Auckland]"
+        let at: ZonedDateTime = "2026-10-10T13:42:00+13:00[Pacific/Auckland]"
             .parse()
             .unwrap();
         assert_eq!(day_time(&at), "10 Oct 13:42");
