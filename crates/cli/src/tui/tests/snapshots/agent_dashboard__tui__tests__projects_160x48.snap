@@ -11,7 +11,7 @@ expression: shown(&state)
  6 ││   website                       28    Thu 8 Oct 09:42      1,093    16.3M   ▃▃▂▆▃▇▅▆▃▃█▆█▄▇▃▄▄▅▄▅▅▄▃▆▅▆▇▆▃    $43.72                                         ││
  7 ││   infra                         22    Wed 7 Oct 07:42        874    13.1M   ▃▄▂▅▅▄▇▅▃▃▆█▅▆▆▃▄▄▅▅▅█▃▄▅▆▇▅█▂    $34.98                                         ││
  8 ││   notes                          9    Tue 6 Oct 05:42        364     5.4M   ▃▃▃▄▄▇▅▄▃▃▅▆█▅▄▄▃▄▄▆▄▅▄▃▄▅▆▄▆▃    $14.57                                         ││
- 9 ││   Other projects                18    Mon 5 Oct 03:42        582     8.7M   ▃▃▃▅▅▆▆▆▄▄█▇▇▆▇▄▃▄▄▆▅▇▄▃▆▇▇▇▆▃    $23.32                                         ││
+ 9 ││   Other projects ►              18    Mon 5 Oct 03:42        582     8.7M   ▃▃▃▅▅▆▆▆▄▄█▇▇▆▇▄▃▄▄▆▅▇▄▃▆▇▇▇▆▃    $23.32                                         ││
 10 ││   Total                        214                         7,285     109M                                    $291.46                                         ││
 11 ││                                                                                                                                                              ││
 12 ││                                                                                                                                                              ││
@@ -61,7 +61,7 @@ styles
  6 │d   kkkkkkk                       kk    bbbbbbbbbbbbbbb      kkkkk    kkkkk   llllllllllllllllllllllllllllll    aaaaaa                                         d│
  7 │d   kkkkk                         kk    bbbbbbbbbbbbbbb        kkk    kkkkk   llllllllllllllllllllllllllllll    aaaaaa                                         d│
  8 │d   kkkkk                          k    bbbbbbbbbbbbbbb        kkk     kkkk   llllllllllllllllllllllllllllll    aaaaaa                                         d│
- 9 │d   bbbbbbbbbbbbbb                kk    bbbbbbbbbbbbbbb        kkk     kkkk   llllllllllllllllllllllllllllll    aaaaaa                                         d│
+ 9 │d   bbbbbbbbbbbbbbbb              kk    bbbbbbbbbbbbbbb        kkk     kkkk   llllllllllllllllllllllllllllll    aaaaaa                                         d│
 10 │d   aaaaa                        kkk                         kkkkk     kkkk                                    aaaaaaa                                         d│
 11 │d                                                                                                                                                              d│
 12 │d                                                                                                                                                              d│

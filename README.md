@@ -100,7 +100,7 @@ It works from the keyboard alone, in a terminal of 80 by 24 or larger:
 |---|---|
 | `←` `→`, `Tab`, `1` to `5` | Change the section |
 | `↑` `↓` or `j` `k`, `PgUp` `PgDn`, `Home` `End` | Move in a list, or scroll a page |
-| `Enter` | Open a session, or filter the dashboard to a project |
+| `Enter` | Open a session, filter the dashboard to a project, or list each of the other projects |
 | `Esc` | Go back, or close |
 | `/` | Search the sessions |
 | `r`, `a`, `p`, `m` | Choose the range, the agent, the project and the model |

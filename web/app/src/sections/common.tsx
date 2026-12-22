@@ -1,6 +1,16 @@
 // What every section shares: its heading and filters, the days it covers, and how totals read.
 
-import { type ReactNode, useMemo } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import type { CostProvenance, Days, Filters, Overview, Totals } from "@agent-dashboard/protocol";
 
@@ -10,30 +20,50 @@ import { useHost, useStatus } from "../context";
 import { useRequest } from "../data";
 import { fullDate, grouped, money } from "../format";
 import { type Series, seriesOf } from "../models";
-import { type Choice, Picker, Segmented } from "../ui/controls";
-import { type Range, RANGE_NAMES, RANGES, rangeDays, useView } from "../view";
+import { finds } from "../search";
+import {
+  type Choice,
+  type Found,
+  keepInPage,
+  Picker,
+  SearchPicker,
+  Segmented,
+} from "../ui/controls";
+import { Warning } from "../ui/icons";
+import { toTop } from "../ui/scroll";
+import {
+  isDay,
+  type Range,
+  RANGE_NAMES,
+  RANGES,
+  type RangeWords,
+  rangeWords,
+  useView,
+  viewDays,
+} from "../view";
 
-/** The days the chosen range covers. */
+/** The days the view covers. */
 export function useDays(): Days {
   const status = useStatus();
   const { view } = useView();
-  return rangeDays(view.range, status);
+  return viewDays(view, status);
 }
 
-/** The range in a subtitle: `last 30 days`. */
-export function useRangeText(): string {
+/** What the days the view covers are called. */
+export function useRange(): RangeWords {
+  const status = useStatus();
   const { view } = useView();
-  return RANGE_NAMES[view.range].long.toLowerCase();
+  return rangeWords(view, status);
 }
 
 /** What an export of `count` rows of `noun`s holds, for its menu: `All 6 projects in the last 30
  * days`, `All 214 sessions that match`. */
 export function useExportScope(count: number, one: string, many: string, after?: string): string {
   const { view } = useView();
+  const { phrase } = useRange();
   const what = `${grouped(count)} ${count === 1 ? one : many}`;
   if (after) return `All ${what} ${after}`;
-  if (view.range === "all-time") return `All ${what}`;
-  return `All ${what} ${RANGE_NAMES[view.range].phrase}`;
+  return view.range === "all-time" ? `All ${what}` : `All ${what} ${phrase}`;
 }
 
 /** What an export of the days holds, for its menu: `Every day with requests in the last 30
@@ -41,13 +71,27 @@ export function useExportScope(count: number, one: string, many: string, after?:
 export function useDaysScope(): string {
   const { view } = useView();
   const status = useStatus();
+  const { phrase } = useRange();
   if (view.range === "today") return "Today's requests, in one row";
   if (view.range === "all-time") {
     return status.firstDay
       ? `Every day with requests since ${fullDate(status.firstDay)}`
       : "Every day with requests";
   }
-  return `Every day with requests ${RANGE_NAMES[view.range].phrase}`;
+  return `Every day with requests ${phrase}`;
+}
+
+/** Opens the sessions of a project, of `agent` alone where the project is listed under one. */
+export function useOpenProject(): (
+  project: string,
+  agent: string | null,
+) => (event: MouseEvent) => void {
+  const { change } = useView();
+  return (project, agent) => (event) => {
+    event.preventDefault();
+    change({ section: "sessions", session: null, project, agent, search: "" });
+    toTop();
+  };
 }
 
 /** A section's heading, with a line about what it shows and its filters. In VS Code the tab
@@ -76,15 +120,21 @@ export function SectionHead({
   );
 }
 
-const RANGE_CHOICES: Choice<Range>[] = RANGES.map((range) => ({
-  value: range,
-  label: RANGE_NAMES[range].short,
-}));
+/** The ranges with a button of their own, where there is room for a row of them. */
+const RANGE_BUTTONS: Choice<Range>[] = (
+  ["today", "7-days", "30-days", "this-month", "all-time"] as const
+).map((range) => ({ value: range, label: RANGE_NAMES[range].short }));
 
 const RANGE_MENU: Choice<Range>[] = RANGES.map((range) => ({
   value: range,
   label: RANGE_NAMES[range].long,
+  asks: range === "custom",
 }));
+
+/** The ranges without a button of their own. */
+const OTHER_RANGES = RANGE_MENU.filter(
+  (choice) => !RANGE_BUTTONS.some((button) => button.value === choice.value),
+);
 
 /** The date range as a row of buttons, or as a menu where the section has no room for the row. */
 export function RangeButtons() {
@@ -95,11 +145,12 @@ export function RangeButtons() {
         <Segmented
           label="Date range"
           value={view.range}
-          choices={RANGE_CHOICES}
+          choices={RANGE_BUTTONS}
           onChange={(range) => {
             change({ range });
           }}
         />
+        <RangePicker label="Other dates" choices={OTHER_RANGES} beside />
       </div>
       <div className="range-menu">
         <RangeMenu />
@@ -110,16 +161,154 @@ export function RangeButtons() {
 
 /** The date range as a menu. */
 export function RangeMenu() {
+  return <RangePicker label="Date range" choices={RANGE_MENU} />;
+}
+
+/** A menu of date ranges, with the two fields that custom dates are chosen in. */
+function RangePicker({
+  label,
+  choices,
+  beside = false,
+}: {
+  label: string;
+  choices: readonly Choice<Range>[];
+  /** Beside the buttons of the other ranges, of which one button is drawn as chosen. */
+  beside?: boolean;
+}) {
   const { view, change } = useView();
+  const { button } = useRange();
+  const [asking, setAsking] = useState(false);
+  const place = useRef<HTMLDivElement>(null);
+  const active = choices.some((choice) => choice.value === view.range);
+  const leave = () => {
+    setAsking(false);
+    place.current?.querySelector("button")?.focus();
+  };
   return (
-    <Picker
-      label="Date range"
-      value={view.range}
-      choices={RANGE_MENU}
-      onChange={(range) => {
-        change({ range });
+    <div ref={place} className="picker">
+      <Picker
+        label={label}
+        value={view.range}
+        choices={choices}
+        text={active ? button : label}
+        active={beside && active}
+        onChange={(range) => {
+          if (range === "custom") setAsking(true);
+          else change({ range });
+        }}
+      />
+      {asking && (
+        <DatesDialog
+          onLeave={leave}
+          onClose={() => {
+            setAsking(false);
+          }}
+          onChoose={(dates) => {
+            leave();
+            change({ range: "custom", dates });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Asks for the first and last day to show, within the days of the history. */
+function DatesDialog({
+  onLeave,
+  onClose,
+  onChoose,
+}: {
+  /** The person leaves it from the keyboard, so the focus goes back to its button. */
+  onLeave: () => void;
+  /** The person goes on elsewhere. */
+  onClose: () => void;
+  onChoose: (dates: Days) => void;
+}) {
+  const status = useStatus();
+  const days = useDays();
+  const [first, setFirst] = useState(days.first);
+  const [last, setLast] = useState(days.last);
+  const [tried, setTried] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const problemId = useId();
+  const start = status.firstDay ?? undefined;
+  const complete = isDay(first) && isDay(last);
+  const problem = !complete
+    ? "Choose the first and the last day."
+    : first > last
+      ? "The first day is after the last."
+      : (start !== undefined && first < start) || last > status.today
+        ? `Choose days from ${start === undefined ? "the start of the history" : fullDate(start)} to today.`
+        : undefined;
+  // A day still being typed is no mistake yet.
+  const told = problem !== undefined && (tried || complete) ? problem : undefined;
+
+  useLayoutEffect(() => {
+    keepInPage(form.current);
+    form.current?.querySelector("input")?.focus();
+  }, []);
+
+  const close = useEffectEvent(onClose);
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      if (!form.current?.contains(event.target as Node)) close();
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+    };
+  }, []);
+
+  const day = (label: string, value: string, set: (value: string) => void) => (
+    <label className="field">
+      <span>{label}</span>
+      <input
+        type="date"
+        min={start}
+        max={status.today}
+        value={value}
+        aria-invalid={told !== undefined}
+        aria-describedby={told === undefined ? undefined : problemId}
+        onChange={(event) => {
+          set(event.target.value);
+        }}
+      />
+    </label>
+  );
+  return (
+    <form
+      ref={form}
+      role="dialog"
+      aria-label="Custom dates"
+      className="menu dates"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        setTried(true);
+        if (problem === undefined) onChoose({ first, last });
       }}
-    />
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        onLeave();
+      }}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) onClose();
+      }}
+    >
+      <div className="date-fields">
+        {day("From", first, setFirst)}
+        {day("To", last, setLast)}
+      </div>
+      <p id={problemId} role="alert" className={told ? "note problem" : "visually-hidden"}>
+        {told && <Warning size={14} className="warning-mark" />}
+        {told}
+      </p>
+      <button type="submit" className="button primary">
+        Show these days
+      </button>
+    </form>
   );
 }
 
@@ -148,25 +337,31 @@ export function AgentMenu() {
   );
 }
 
+/** The project picker, searched by name or folder. */
 export function ProjectMenu() {
   const { view, change } = useView();
   const choices = useRequest("choices", null).data;
-  const projects: Choice<string | null>[] = [
-    { value: null, label: "All projects" },
-    ...(choices?.projects ?? []).map((project) => ({ value: project.id, label: project.name })),
-  ];
+  const projects: Found<string | null>[] = (choices?.projects ?? []).map((project) => ({
+    id: project.id,
+    value: project.id,
+    label: project.name,
+    folder: project.path ? shortPath(project.path) : undefined,
+  }));
   if (view.project !== null && !projects.some((choice) => choice.value === view.project)) {
-    projects.push({ value: view.project, label: view.project });
+    projects.push({ id: view.project, value: view.project, label: view.project });
   }
   return (
-    <Picker
+    <SearchPicker
       label="Project"
+      placeholder="Search by name or folder"
+      none="No project matches."
       value={view.project}
+      all={{ id: "all", value: null, label: "All projects" }}
       choices={projects}
+      finds={(search, choice) => finds(search, [choice.label], [choice.folder])}
       onChange={(project) => {
         change({ project });
       }}
-      mono
     />
   );
 }
@@ -278,6 +473,16 @@ export function costName(provenance: CostProvenance): string {
   return provenance === "estimate" ? "API-equivalent cost" : "Cost";
 }
 
+/** What a cost is called at the head of a column, where it breaks between its words alone. */
+export function CostHeading({ provenance }: { provenance: CostProvenance }) {
+  if (provenance !== "estimate") return "Cost";
+  return (
+    <span>
+      <span className="nowrap">API-equivalent</span> cost
+    </span>
+  );
+}
+
 /** Where a cost comes from, for a subtitle. */
 export function costSource(provenance: CostProvenance): string {
   switch (provenance) {
@@ -288,6 +493,13 @@ export function costSource(provenance: CostProvenance): string {
     case "mixed":
       return "Includes an estimate at Anthropic's list prices";
   }
+}
+
+/** A working folder as the design shows it: the home folder as `~`. */
+export function shortPath(path: string): string {
+  return path
+    .replace(/^\/(home|Users)\/[^/]+(?=\/|$)/, "~")
+    .replace(/^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/, "~");
 }
 
 /** A count the agent does not record, such as a VS Code prompt's input tokens, which never shows
@@ -312,12 +524,6 @@ export function onlyPrompts(totals: Totals): boolean {
 /** What the token figures leave out where some requests are VS Code's prompts. */
 export function promptsNote(prompts: number): string {
   return `VS Code's chat session files record a prompt's output tokens and charge alone, so the input and cache tokens leave out ${grouped(prompts)} ${prompts === 1 ? "prompt" : "prompts"}.`;
-}
-
-/** Every token, of every kind. */
-export function tokensOf(totals: Totals): number {
-  const { input, output, cacheRead, cacheWrite5m, cacheWrite1h } = totals.tokens;
-  return input + output + cacheRead + cacheWrite5m + cacheWrite1h;
 }
 
 /** The share of input tokens read from the prompt cache. */

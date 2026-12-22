@@ -83,7 +83,8 @@ pub enum HistoryError {
     Sqlite(#[from] rusqlite::Error),
 }
 
-/// How many projects, sessions and requests the history holds.
+/// How many projects, sessions and requests the history holds; a git worktree counts with its
+/// repository.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Counts {
     pub projects: u64,
@@ -235,7 +236,7 @@ impl History {
     /// SQLite errors.
     pub fn counts(&self) -> Result<Counts, HistoryError> {
         let counts = self.conn.query_row(
-            "SELECT (SELECT count(*) FROM projects), (SELECT count(*) FROM sessions), \
+            "SELECT (SELECT count(*) FROM projects WHERE counts_with IS NULL), (SELECT count(*) FROM sessions), \
              (SELECT count(*) FROM requests)",
             [],
             |row| {

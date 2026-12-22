@@ -855,6 +855,7 @@ impl Fixture {
                 let cost = total * share;
                 ProjectRow {
                     project: project(index),
+                    worktrees: Vec::new(),
                     sessions,
                     last_ms: base - i64::try_from(index).unwrap_or(0) * 26 * 60 * 60 * 1000,
                     totals: match agent {
@@ -1139,6 +1140,7 @@ impl Fixture {
                         agent: "copilot-vscode".to_owned(),
                         title: (!title.is_empty()).then(|| title.to_owned()),
                         project: project(project_index),
+                        worktree: None,
                         first_ms,
                         last_ms: first_ms + minutes * 60_000,
                         models: vec![vscode_model()],
@@ -1155,6 +1157,7 @@ impl Fixture {
                         agent: "copilot-cli".to_owned(),
                         title: (!title.is_empty()).then(|| title.to_owned()),
                         project: project(project_index),
+                        worktree: None,
                         first_ms,
                         last_ms: first_ms + minutes * 60_000,
                         models: vec![copilot_model()],
@@ -1178,6 +1181,7 @@ impl Fixture {
                     agent: "claude-code".to_owned(),
                     title: (!title.is_empty()).then(|| title.to_owned()),
                     project: project(project_index),
+                    worktree: None,
                     first_ms,
                     last_ms: first_ms + minutes * 60_000,
                     models: vec![model(1)],
@@ -1217,6 +1221,7 @@ impl Fixture {
         let limit = usize::try_from(params["limit"].as_u64().unwrap_or(500)).unwrap_or(500);
         SessionsPage {
             total: u64::try_from(rows.len()).unwrap_or(0),
+            totals: totals(rows.iter().map(|row| row.totals.cost.total).sum(), 0.0, 0.0),
             rows: rows.into_iter().skip(offset).take(limit).collect(),
         }
     }
@@ -1260,6 +1265,7 @@ impl Fixture {
             id: "4f1c2a3b-0000-4000-8000-000000000000".to_owned(),
             title: Some("Refactor ingest batching".to_owned()),
             project: project(0),
+            worktree: None,
             transcript: None,
             first_ms: first,
             last_ms: last,
@@ -1336,6 +1342,7 @@ impl Fixture {
             id: COPILOT_SESSION.to_owned(),
             title: Some(TITLES[1].to_owned()),
             project: project(0),
+            worktree: None,
             transcript: None,
             first_ms: first,
             last_ms: last,
@@ -1393,6 +1400,7 @@ impl Fixture {
             id: VSCODE_SESSION.to_owned(),
             title: Some(TITLES[3].to_owned()),
             project: project(0),
+            worktree: None,
             transcript: None,
             first_ms: first,
             last_ms: last,

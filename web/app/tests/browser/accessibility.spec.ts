@@ -58,7 +58,7 @@ interface Dialog {
 /** Every dialog and menu, opened as a person opens it. */
 const DIALOGS: Record<string, Dialog> = {
   "the status line's connection": {
-    scenario: "change-status-line",
+    scenario: "no-limits",
     async open(page) {
       const opener = page.getByRole("button", { name: "Connect the status line…" });
       await opener.click();
@@ -66,7 +66,7 @@ const DIALOGS: Record<string, Dialog> = {
     },
   },
   "the usage endpoint's consent": {
-    scenario: "change-endpoint",
+    scenario: "no-limits",
     async open(page, dashboard) {
       await dashboard.section("Settings");
       const opener = page.getByRole("switch", { name: /Anthropic's usage endpoint/ });
@@ -87,6 +87,23 @@ const DIALOGS: Record<string, Dialog> = {
       const opener = page.getByRole("button", { name: "Model: All models" });
       await opener.click();
       return { shown: page.getByRole("menu", { name: "Model" }), opener };
+    },
+  },
+  "the project menu": {
+    async open(page, dashboard) {
+      await dashboard.section("Sessions");
+      const opener = page.getByRole("button", { name: "Project: All projects" });
+      await opener.click();
+      return { shown: page.getByRole("listbox", { name: "Project" }), opener };
+    },
+  },
+  "the custom dates": {
+    async open(page, dashboard) {
+      await dashboard.section("Projects");
+      const opener = page.getByRole("button", { name: "Date range: Last 30 days" });
+      await opener.click();
+      await page.getByRole("menuitemradio", { name: "Custom dates…" }).click();
+      return { shown: page.getByRole("dialog", { name: "Custom dates" }), opener };
     },
   },
   "the first close": {

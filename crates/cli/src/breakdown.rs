@@ -7,14 +7,14 @@ use std::fmt::Write as _;
 use std::process::ExitCode;
 
 use agent_dashboard_core::agent::Agent;
-use agent_dashboard_core::history::{History, HistoryError, ProjectKey, SessionKey};
+use agent_dashboard_core::history::{History, HistoryError, SessionKey};
 use agent_dashboard_core::report::{self, Range};
 use jiff::Span;
 use jiff::civil::Date;
 
 use agent_dashboard_server::app::App;
 use agent_dashboard_server::fmt::short_date;
-use agent_dashboard_server::names::project_names;
+use agent_dashboard_server::names::Names;
 use agent_dashboard_server::protocol::Dataset;
 
 use crate::report::{
@@ -144,7 +144,7 @@ pub fn sessions(app: &App, given: Given, agent: Option<Agent>, output: Output) -
         .into_iter()
         .map(|session| (session.key, (session.session_id, session.title)))
         .collect();
-    let projects = project_names(&history);
+    let projects = Names::of(&history);
     let mut views: Vec<SessionView> = sessions
         .into_iter()
         .map(|session| {
@@ -152,10 +152,7 @@ pub fn sessions(app: &App, given: Given, agent: Option<Agent>, output: Output) -
             SessionView {
                 session_id,
                 title,
-                project: projects
-                    .get(&session.project)
-                    .map(|(name, _, _)| name.clone())
-                    .unwrap_or_default(),
+                project: projects.name(session.project).to_owned(),
                 first_ms: session.first_ms,
                 totals: session.totals,
             }
@@ -229,8 +226,7 @@ pub fn projects(app: &App, given: Given, agent: Option<Agent>, output: Output) -
             return ExitCode::FAILURE;
         }
     };
-    let names = project_names(&history);
-    let name = |key: ProjectKey| names.get(&key).cloned().unwrap_or_default();
+    let names = Names::of(&history);
     let paint = Paint::for_stdout();
     let all = added(totals.iter().map(|project| &project.totals));
     let heading = heading(app, (since, until), (&history, agent), &all);
@@ -241,7 +237,7 @@ pub fn projects(app: &App, given: Given, agent: Option<Agent>, output: Output) -
         let rows: Vec<Row> = totals
             .iter()
             .map(|project| {
-                let label = shorten(&name(project.project).0, LABEL_LIMIT);
+                let label = shorten(names.name(project.project), LABEL_LIMIT);
                 Row {
                     label_len: label.chars().count(),
                     label,
@@ -260,7 +256,7 @@ pub fn projects(app: &App, given: Given, agent: Option<Agent>, output: Output) -
             ));
             rows.extend(projects.iter().map(|project| {
                 under_agent(
-                    &shorten(&name(project.project).0, LABEL_LIMIT - 2),
+                    &shorten(names.name(project.project), LABEL_LIMIT - 2),
                     &project.totals,
                 )
             }));

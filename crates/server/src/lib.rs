@@ -13,6 +13,7 @@ pub mod names;
 pub mod program;
 pub mod protocol;
 mod requests;
+pub mod search;
 pub mod statusline;
 mod workers;
 

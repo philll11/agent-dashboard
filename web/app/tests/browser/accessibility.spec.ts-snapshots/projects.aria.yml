@@ -14,7 +14,8 @@
   - text: /History since \d+ July \d+ · read just now/
 - main:
   - heading "Projects" [level=1]
-  - text: /\d+ projects in the last \d+ days · \$\d+\.\d+ including estimates/
+  - text: /\d+ projects in the last \d+ days · \$\d+\.\d+ including estimates Search projects/
+  - searchbox "Search projects"
   - 'button /Date range: Last \d+ days/'
   - 'button "Agent: All agents"'
   - 'button "Model: All models"'
@@ -22,216 +23,243 @@
   - region "Projects":
     - table:
       - rowgroup:
-        - row /Project Daily cost, \d+ days Sessions Requests Tokens Cost Share/:
-          - columnheader "Project"
+        - row /Project Daily cost, \d+ days Last active Sessions Requests Tokens Cost Share/:
+          - columnheader "Project":
+            - button "Project"
           - columnheader /Daily cost, \d+ days/
-          - columnheader "Sessions"
-          - columnheader "Requests"
-          - columnheader "Tokens"
-          - columnheader "Cost"
+          - columnheader "Last active":
+            - button "Last active"
+          - columnheader "Sessions":
+            - button "Sessions"
+          - columnheader "Requests":
+            - button "Requests"
+          - columnheader "Tokens":
+            - button "Tokens"
+          - columnheader "Cost":
+            - button "Cost"
           - columnheader "Share"
       - rowgroup:
-        - 'row /Claude Code Daily cost for Claude Code over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ \d+ \d+,\d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \+ unpriced \d+%/':
+        - 'row /Claude Code Daily cost for Claude Code over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Today \d+:\d+ \d+ \d+,\d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \+ unpriced \d+%/':
           - rowheader "Claude Code"
           - 'cell /Daily cost for Claude Code over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for Claude Code over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Today \d+:\d+/
           - cell /\d+/
           - cell /\d+,\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+ \+ unpriced/
           - cell /\d+%/
-        - 'row /agent-dashboard ~\/code\/agent-dashboard Daily cost for agent-dashboard over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ \d+ \d+,\d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \+ unpriced \d+%/':
-          - rowheader "agent-dashboard ~/code/agent-dashboard":
-            - link "agent-dashboard ~/code/agent-dashboard":
+        - 'row /agent-dashboard ~\/code\/agent-dashboard · 1 worktree Daily cost for agent-dashboard over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Today \d+:\d+ \d+ \d+,\d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \+ unpriced \d+%/':
+          - rowheader "agent-dashboard ~/code/agent-dashboard · 1 worktree":
+            - link "agent-dashboard ~/code/agent-dashboard · 1 worktree":
               - /url: "#project--home-you-code-agent-dashboard"
           - 'cell /Daily cost for agent-dashboard over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for agent-dashboard over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Today \d+:\d+/
           - cell /\d+/
           - cell /\d+,\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+ \+ unpriced/
           - cell /\d+%/
-        - 'row /api-gateway ~\/code\/api-gateway Daily cost for api-gateway over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ \d+ \d+,\d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
+        - 'row /api-gateway ~\/code\/api-gateway Daily cost for api-gateway over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Fri 9 Oct \d+:\d+ \d+ \d+,\d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
           - rowheader "api-gateway ~/code/api-gateway":
             - link "api-gateway ~/code/api-gateway":
               - /url: "#project--home-you-code-api-gateway"
           - 'cell /Daily cost for api-gateway over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for api-gateway over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Fri 9 Oct \d+:\d+/
           - cell /\d+/
           - cell /\d+,\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell /\d+%/
-        - 'row /website ~\/code\/website Daily cost for website over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ \d+ \d+,\d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
+        - 'row /website ~\/code\/website Daily cost for website over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Today \d+:\d+ \d+ \d+,\d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
           - rowheader "website ~/code/website":
             - link "website ~/code/website":
               - /url: "#project--home-you-code-website"
           - 'cell /Daily cost for website over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for website over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Today \d+:\d+/
           - cell /\d+/
           - cell /\d+,\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell /\d+%/
-        - 'row /infra ~\/code\/infra Daily cost for infra over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ \d+ \d+,\d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
+        - 'row /infra ~\/code\/infra Daily cost for infra over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Fri 9 Oct \d+:\d+ \d+ \d+,\d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
           - rowheader "infra ~/code/infra":
             - link "infra ~/code/infra":
               - /url: "#project--home-you-code-infra"
           - 'cell /Daily cost for infra over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for infra over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Fri 9 Oct \d+:\d+/
           - cell /\d+/
           - cell /\d+,\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell /\d+%/
-        - 'row /notes ~\/notes Daily cost for notes over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ \d+ \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 3%/':
+        - 'row /notes ~\/notes Daily cost for notes over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Today \d+:\d+ \d+ \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 3%/':
           - rowheader "notes ~/notes":
             - link "notes ~/notes":
               - /url: "#project--home-you-notes"
           - 'cell /Daily cost for notes over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for notes over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Today \d+:\d+/
           - cell /\d+/
           - cell /\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell "3%"
-        - 'row /blog ~\/code\/blog Daily cost for blog over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ 3 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 2%/':
+        - 'row /blog ~\/code\/blog Daily cost for blog over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Fri 9 Oct \d+:\d+ 3 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 2%/':
           - rowheader "blog ~/code/blog":
             - link "blog ~/code/blog":
               - /url: "#project--home-you-code-blog"
           - 'cell /Daily cost for blog over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for blog over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Fri 9 Oct \d+:\d+/
           - cell "3"
           - cell /\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell "2%"
-        - 'row /Other projects 6 projects Daily cost for the other projects over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ \d+ \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 4%/':
-          - rowheader "Other projects 6 projects"
+        - 'row /Other projects 6 projects Daily cost for the other projects over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Tue 6 Oct \d+:\d+ \d+ \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 4%/':
+          - rowheader "Other projects 6 projects":
+            - button "Other projects 6 projects"
           - 'cell /Daily cost for the other projects over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for the other projects over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Tue 6 Oct \d+:\d+/
           - cell /\d+/
           - cell /\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell "4%"
       - rowgroup:
-        - 'row /Copilot CLI Daily cost for Copilot CLI over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ 9 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 7%/':
+        - 'row /Copilot CLI Daily cost for Copilot CLI over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Today \d+:\d+ 9 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 7%/':
           - rowheader "Copilot CLI"
           - 'cell /Daily cost for Copilot CLI over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for Copilot CLI over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Today \d+:\d+/
           - cell "9"
           - cell /\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell "7%"
-        - 'row /infra ~\/code\/infra Daily cost for infra over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ 3 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
+        - 'row /infra ~\/code\/infra Daily cost for infra over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Today \d+:\d+ 3 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
           - rowheader "infra ~/code/infra":
             - link "infra ~/code/infra":
               - /url: "#project--home-you-code-infra"
           - 'cell /Daily cost for infra over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for infra over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Today \d+:\d+/
           - cell "3"
           - cell /\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell /\d+%/
-        - 'row /walkthrough ~\/code\/walkthrough Daily cost for walkthrough over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ 1 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
+        - 'row /walkthrough ~\/code\/walkthrough Daily cost for walkthrough over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Thu 8 Oct \d+:\d+ 1 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
           - rowheader "walkthrough ~/code/walkthrough":
             - link "walkthrough ~/code/walkthrough":
               - /url: "#project--home-you-code-walkthrough"
           - 'cell /Daily cost for walkthrough over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for walkthrough over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Thu 8 Oct \d+:\d+/
           - cell "1"
           - cell /\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell /\d+%/
-        - 'row /agent-dashboard ~\/code\/agent-dashboard Daily cost for agent-dashboard over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ 2 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
+        - 'row /agent-dashboard ~\/code\/agent-dashboard Daily cost for agent-dashboard over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Today \d+:\d+ 2 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
           - rowheader "agent-dashboard ~/code/agent-dashboard":
             - link "agent-dashboard ~/code/agent-dashboard":
               - /url: "#project--home-you-code-agent-dashboard"
           - 'cell /Daily cost for agent-dashboard over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for agent-dashboard over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Today \d+:\d+/
           - cell "2"
           - cell /\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell /\d+%/
-        - 'row /website ~\/code\/website Daily cost for website over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ 1 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
+        - 'row /website ~\/code\/website Daily cost for website over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Mon 5 Oct \d+:\d+ 1 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
           - rowheader "website ~/code/website":
             - link "website ~/code/website":
               - /url: "#project--home-you-code-website"
           - 'cell /Daily cost for website over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for website over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Mon 5 Oct \d+:\d+/
           - cell "1"
           - cell /\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell /\d+%/
-        - 'row /cli-tools ~\/code\/cli-tools Daily cost for cli-tools over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ 1 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 7%/':
+        - 'row /cli-tools ~\/code\/cli-tools Daily cost for cli-tools over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Sat 3 Oct \d+:\d+ 1 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 7%/':
           - rowheader "cli-tools ~/code/cli-tools":
             - link "cli-tools ~/code/cli-tools":
               - /url: "#project--home-you-code-cli-tools"
           - 'cell /Daily cost for cli-tools over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for cli-tools over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Sat 3 Oct \d+:\d+/
           - cell "1"
           - cell /\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell "7%"
-        - 'row /notes ~\/notes Daily cost for notes over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ 1 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 5%/':
+        - 'row /notes ~\/notes Daily cost for notes over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Fri 2 Oct \d+:\d+ 1 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 5%/':
           - rowheader "notes ~/notes":
             - link "notes ~/notes":
               - /url: "#project--home-you-notes"
           - 'cell /Daily cost for notes over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for notes over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Fri 2 Oct \d+:\d+/
           - cell "1"
           - cell /\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell "5%"
       - rowgroup:
-        - 'row /Copilot in VS Code Daily cost for Copilot in VS Code over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ 4 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 1%/':
+        - 'row /Copilot in VS Code Daily cost for Copilot in VS Code over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Thu 8 Oct \d+:\d+ 4 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ 1%/':
           - rowheader "Copilot in VS Code"
           - 'cell /Daily cost for Copilot in VS Code over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for Copilot in VS Code over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Thu 8 Oct \d+:\d+/
           - cell "4"
           - cell /\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell "1%"
-        - 'row /agent-dashboard ~\/code\/agent-dashboard Daily cost for agent-dashboard over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ 2 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
+        - 'row /agent-dashboard ~\/code\/agent-dashboard Daily cost for agent-dashboard over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Thu 8 Oct \d+:\d+ 2 \d+ [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
           - rowheader "agent-dashboard ~/code/agent-dashboard":
             - link "agent-dashboard ~/code/agent-dashboard":
               - /url: "#project--home-you-code-agent-dashboard"
           - 'cell /Daily cost for agent-dashboard over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for agent-dashboard over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Thu 8 Oct \d+:\d+/
           - cell "2"
           - cell /\d+/
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell /\d+%/
-        - 'row /infra ~\/code\/infra Daily cost for infra over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ 1 4 [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
+        - 'row /infra ~\/code\/infra Daily cost for infra over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Fri \d+ Sep \d+:\d+ 1 4 [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
           - rowheader "infra ~/code/infra":
             - link "infra ~/code/infra":
               - /url: "#project--home-you-code-infra"
           - 'cell /Daily cost for infra over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for infra over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Fri \d+ Sep \d+:\d+/
           - cell "1"
           - cell "4"
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell /\d+%/
-        - 'row /website ~\/code\/website Daily cost for website over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ 1 3 [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
+        - 'row /website ~\/code\/website Daily cost for website over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+ Mon 5 Oct \d+:\d+ 1 3 [\d,.]+[bkmBKM]+ \$\d+\.\d+ \d+%/':
           - rowheader "website ~/code/website":
             - link "website ~/code/website":
               - /url: "#project--home-you-code-website"
           - 'cell /Daily cost for website over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/':
             - 'img /Daily cost for website over \d+ days: lowest \$\d+\.\d+, highest \$\d+\.\d+, last \$\d+\.\d+/'
+          - cell /Mon 5 Oct \d+:\d+/
           - cell "1"
           - cell "3"
           - cell /[\d,.]+[bkmBKM]+/
           - cell /\$\d+\.\d+/
           - cell /\d+%/
-  - paragraph: /A project is the folder a session ran in\. "Other projects" groups an agent's projects with less than 2% of its cost each; choose one in Sessions to see them\. VS Code's chat session files record a prompt's output tokens and charge alone, so the input and cache tokens leave out \d+ prompts\./
+  - paragraph: /A project is the folder a session ran in; a git worktree counts with its repository\. "Other projects" adds up an agent's projects with less than 2% of its cost each; open it to see them\. VS Code's chat session files record a prompt's output tokens and charge alone, so the input and cache tokens leave out \d+ prompts\./

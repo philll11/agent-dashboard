@@ -406,6 +406,174 @@ fn only_the_sessions_own_transcript_names_the_projects_working_folder() {
     );
 }
 
+/// Makes a repository at `code/app` beside the fixture's data root and a worktree of it at
+/// `code/.worktrees/fix`, as git leaves them, and returns both folders.
+fn repository_with_a_worktree(fixture: &Fixture) -> (PathBuf, PathBuf) {
+    let code = fixture.root.parent().unwrap().join("code");
+    let (app, worktree) = (code.join("app"), code.join(".worktrees").join("fix"));
+    let own = app.join(".git").join("worktrees").join("fix");
+    write(&own.join("commondir"), b"../..\n");
+    write(
+        &worktree.join(".git"),
+        format!("gitdir: {}\n", own.display()).as_bytes(),
+    );
+    (app, worktree)
+}
+
+/// Writes a session of one request in `cwd` where Claude Code would.
+fn session_in(fixture: &Fixture, cwd: &Path, session: &str, n: u32) {
+    let cwd = cwd.to_str().unwrap();
+    let mut record = assistant(
+        &format!("rec-{n}"),
+        &format!("msg_{n}"),
+        &format!("req_{n}"),
+        10,
+    );
+    record["cwd"] = json!(cwd);
+    record["sessionId"] = json!(session);
+    write(
+        &fixture
+            .root
+            .join("projects")
+            .join(transcript::project_folder(cwd))
+            .join(format!("{session}.jsonl")),
+        &lines(&[record]),
+    );
+}
+
+/// The folder each request's project has, oldest request first.
+fn project_of_each_request(fixture: &Fixture) -> Vec<String> {
+    let projects = fixture.history.projects().unwrap();
+    let mut found = Vec::new();
+    fixture
+        .history
+        .for_each_request(i64::MIN, i64::MAX, |request| {
+            let project = projects.iter().find(|p| p.key == request.project).unwrap();
+            found.push(project.path.clone().unwrap());
+        })
+        .unwrap();
+    found
+}
+
+#[test]
+fn a_worktrees_sessions_count_with_their_repository_even_once_it_is_deleted() {
+    let mut fixture = Fixture::new();
+    let (app, worktree) = repository_with_a_worktree(&fixture);
+    session_in(&fixture, &worktree, SESSION, 1);
+
+    // The history has no project of the repository yet.
+    let report = fixture.ingest();
+    assert_eq!(report.projects_joined, 1);
+    let app = app.to_str().unwrap();
+    assert_eq!(project_of_each_request(&fixture), [app]);
+
+    // The session still names the folder it ran in.
+    let session = fixture.history.session(SESSION).unwrap().unwrap();
+    let projects = fixture.history.projects().unwrap();
+    let folder = projects.iter().find(|p| p.key == session.folder).unwrap();
+    assert_eq!(folder.path.as_deref(), worktree.to_str());
+    assert_eq!(folder.counts_with, Some(session.project));
+    assert_eq!(fixture.history.counts().unwrap().projects, 1);
+
+    fs::remove_dir_all(&worktree).unwrap();
+    session_in(&fixture, Path::new(app), RESUMED, 2);
+    let report = fixture.ingest();
+    assert_eq!(report.projects_joined, 0);
+    assert_eq!(project_of_each_request(&fixture), [app, app]);
+}
+
+#[test]
+fn an_ingest_with_nothing_new_finds_the_worktrees_of_an_upgraded_history() {
+    let mut fixture = Fixture::new();
+    let (app, worktree) = repository_with_a_worktree(&fixture);
+    session_in(&fixture, &app, RESUMED, 1);
+    session_in(&fixture, &worktree, SESSION, 2);
+    fixture.ingest();
+    // As the upgrade to schema 8 leaves the projects.
+    Connection::open(fixture.history.path())
+        .unwrap()
+        .execute_batch("UPDATE projects SET counts_with = NULL, folder_checked = 0")
+        .unwrap();
+    assert_eq!(fixture.history.counts().unwrap().projects, 2);
+
+    let report = fixture.ingest();
+
+    assert_eq!((report.transcripts_read, report.projects_joined), (0, 1));
+    assert_eq!(fixture.history.counts().unwrap().projects, 1);
+    assert_eq!(fixture.ingest().projects_joined, 0);
+}
+
+#[test]
+fn a_folder_is_one_project_whatever_the_case_of_its_drive_letter() {
+    let mut fixture = Fixture::new();
+    let other = "33333333-3333-4333-8333-333333333333";
+    // Windows' file systems may hold the transcripts of both spellings in one folder, so the
+    // sessions are read one after the other.
+    session_in(&fixture, Path::new(r"c:\code\app"), SESSION, 1);
+    fixture.ingest();
+    assert_eq!(project_of_each_request(&fixture), [r"C:\code\app"]);
+    session_in(&fixture, Path::new(r"C:\code\app"), RESUMED, 2);
+    session_in(
+        &fixture,
+        Path::new(r"c:\code\app\.claude\worktrees\fix"),
+        other,
+        3,
+    );
+    fixture.ingest();
+
+    assert_eq!(project_of_each_request(&fixture), [r"C:\code\app"; 3]);
+    assert_eq!(fixture.history.counts().unwrap().projects, 1);
+}
+
+#[test]
+fn transcripts_kept_under_either_case_of_a_drive_letter_are_one_projects() {
+    let mut fixture = Fixture::new();
+    let path = Some(r"C:\code\app");
+    fixture
+        .history
+        .write(|w| {
+            w.project("c--code-app", path)?;
+            w.project("C--code-app", path)?;
+            // Moved here from the folder its first transcript still names.
+            w.project("C--code-renamed", path)
+        })
+        .unwrap();
+
+    assert_eq!(fixture.ingest().projects_joined, 1);
+
+    let projects = fixture.history.projects().unwrap();
+    let find = |id: &str| projects.iter().find(|p| p.transcript_folder == id).unwrap();
+    assert_eq!(
+        find("c--code-app").counts_with,
+        Some(find("C--code-app").key)
+    );
+    assert_eq!(find("C--code-app").counts_with, None);
+    assert_eq!(find("C--code-renamed").counts_with, None);
+}
+
+#[test]
+fn a_project_never_counts_with_one_that_counts_with_another() {
+    let mut fixture = Fixture::new();
+    let keys = fixture
+        .history
+        .write(|w| {
+            let keys = ["inner", "outer", "app"].map(|name| w.project(name, None));
+            let [inner, outer, app] = keys;
+            let (inner, outer, app) = (inner?, outer?, app?);
+            w.project_checked(inner, Some(outer))?;
+            w.project_checked(outer, Some(app))?;
+            // A project that would count with itself stays as it is.
+            w.project_checked(app, Some(outer))?;
+            Ok([inner, outer, app])
+        })
+        .unwrap();
+    let repository = |key| {
+        let projects = fixture.history.projects().unwrap();
+        projects.iter().find(|p| p.key == key).unwrap().counts_with
+    };
+    assert_eq!(keys.map(repository), [Some(keys[2]), Some(keys[2]), None]);
+}
+
 #[test]
 fn many_transcripts_are_read_at_once_and_progress_counts_each() {
     let mut fixture = Fixture::new();

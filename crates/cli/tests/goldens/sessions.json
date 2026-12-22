@@ -27,7 +27,8 @@
       "claude-sonnet-5-5"
     ],
     "subagents": 1,
-    "reported_session_cost_usd": null
+    "reported_session_cost_usd": null,
+    "worktree": null
   },
   {
     "session_id": "session-lines",
@@ -57,7 +58,8 @@
       "claude-orion-1"
     ],
     "subagents": 0,
-    "reported_session_cost_usd": null
+    "reported_session_cost_usd": null,
+    "worktree": null
   },
   {
     "session_id": "session-formula",
@@ -86,7 +88,8 @@
       "claude-opus-5-5"
     ],
     "subagents": 0,
-    "reported_session_cost_usd": null
+    "reported_session_cost_usd": null,
+    "worktree": null
   },
   {
     "session_id": "session-quotes",
@@ -116,6 +119,7 @@
       "claude-sonnet-5-5"
     ],
     "subagents": 0,
-    "reported_session_cost_usd": 0.1
+    "reported_session_cost_usd": 0.1,
+    "worktree": null
   }
 ]

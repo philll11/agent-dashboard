@@ -113,7 +113,7 @@ pub struct Model {
 }
 
 /// A project, by its id and the name reports give it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "protocol.ts")]
 pub struct Project {
@@ -125,6 +125,16 @@ pub struct Project {
     /// Its working folder, once a transcript has named it.
     #[ts(optional = nullable)]
     pub path: Option<String>,
+}
+
+/// A git worktree, whose sessions count with its repository's project (ADR 0018).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "protocol.ts")]
+pub struct Worktree {
+    pub name: String,
+    /// The folder the sessions ran in: the worktree's, or one inside it.
+    pub path: String,
 }
 
 /// Where a number comes from (ADR 0005).
@@ -283,6 +293,8 @@ pub struct DayCost {
 #[ts(export, export_to = "protocol.ts")]
 pub struct ProjectRow {
     pub project: Project,
+    /// The git worktrees its sessions ran in, by name.
+    pub worktrees: Vec<Worktree>,
     pub sessions: u64,
     pub last_ms: i64,
     pub totals: Totals,
@@ -305,6 +317,30 @@ pub struct Overview {
     pub projects: Vec<ProjectRow>,
 }
 
+/// What a list of sessions is ordered by.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "protocol.ts")]
+pub enum SessionFigure {
+    #[default]
+    Started,
+    Duration,
+    Requests,
+    Subagents,
+    Tokens,
+    Cost,
+}
+
+/// The order of a list of sessions; the one started last comes first where nothing else decides.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "protocol.ts")]
+pub struct SessionOrder {
+    pub by: SessionFigure,
+    /// The smallest first, rather than the largest.
+    pub ascending: bool,
+}
+
 /// `sessions` parameters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -313,10 +349,14 @@ pub struct SessionsParams {
     pub days: Days,
     #[serde(default)]
     pub filters: Filters,
-    /// Text the session's title, id or project name contains, in any case.
+    /// Words that the session's title, id, project and folders contain between them, in any case.
     #[serde(default)]
     #[ts(optional = nullable)]
     pub search: Option<String>,
+    /// The one started last first when absent.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub order: Option<SessionOrder>,
     #[serde(default)]
     pub offset: u32,
     pub limit: u32,
@@ -334,6 +374,9 @@ pub struct SessionRow {
     #[ts(optional = nullable)]
     pub title: Option<String>,
     pub project: Project,
+    /// The git worktree it ran in.
+    #[ts(optional = nullable)]
+    pub worktree: Option<Worktree>,
     pub first_ms: i64,
     pub last_ms: i64,
     /// Highest cost first.
@@ -350,13 +393,15 @@ pub struct SessionRow {
     pub drift: Option<f64>,
 }
 
-/// `sessions`: one page of sessions, the one started last first.
+/// `sessions`: one page of sessions, in the order asked for.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "protocol.ts")]
 pub struct SessionsPage {
     /// Sessions that match, on every page.
     pub total: u64,
+    /// The sessions that match, added up.
+    pub totals: Totals,
     pub rows: Vec<SessionRow>,
 }
 
@@ -415,6 +460,9 @@ pub struct SessionDetail {
     #[ts(optional = nullable)]
     pub title: Option<String>,
     pub project: Project,
+    /// The git worktree it ran in.
+    #[ts(optional = nullable)]
+    pub worktree: Option<Worktree>,
     /// The session's transcript, while Claude Code keeps it.
     #[ts(optional = nullable)]
     pub transcript: Option<String>,
@@ -947,10 +995,15 @@ pub struct ExportParams {
     pub days: Option<Days>,
     #[serde(default)]
     pub filters: Filters,
-    /// For sessions: text the session's title, id or project name contains, in any case.
+    /// For sessions: words that the session's title, id, project and folders contain between
+    /// them, in any case. For projects: words that the project's name and folders contain.
     #[serde(default)]
     #[ts(optional = nullable)]
     pub search: Option<String>,
+    /// For sessions: their order; the one started last first when absent.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub order: Option<SessionOrder>,
     /// For requests: only those of this session, by Claude Code's session id.
     #[serde(default)]
     #[ts(optional = nullable)]

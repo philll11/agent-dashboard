@@ -1,6 +1,7 @@
 //! The interface's state, changed only by events: keys, answers, notifications and the passing of
 //! time. Drawing is a function of the state alone.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -101,15 +102,17 @@ pub enum Range {
     SevenDays,
     ThirtyDays,
     ThisMonth,
+    LastMonth,
     AllTime,
 }
 
 impl Range {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Today,
         Self::SevenDays,
         Self::ThirtyDays,
         Self::ThisMonth,
+        Self::LastMonth,
         Self::AllTime,
     ];
 
@@ -120,6 +123,7 @@ impl Range {
             Self::SevenDays => "7 days",
             Self::ThirtyDays => "30 days",
             Self::ThisMonth => "This month",
+            Self::LastMonth => "Last month",
             Self::AllTime => "All time",
         }
     }
@@ -140,6 +144,7 @@ impl Range {
             Self::SevenDays => " in the last 7 days",
             Self::ThirtyDays => " in the last 30 days",
             Self::ThisMonth => " this month",
+            Self::LastMonth => " last month",
             Self::AllTime => "",
         }
     }
@@ -147,11 +152,15 @@ impl Range {
     /// The days the range covers, as of the server's today.
     pub fn days(self, status: &Status) -> Days {
         let today = day(&status.today);
+        let last = match self {
+            Self::LastMonth => today.first_of_month().yesterday().unwrap_or(today),
+            _ => today,
+        };
         let first = match self {
             Self::Today => today,
             Self::SevenDays => today.checked_sub(6.days()).unwrap_or(today),
             Self::ThirtyDays => today.checked_sub(29.days()).unwrap_or(today),
-            Self::ThisMonth => today.first_of_month(),
+            Self::ThisMonth | Self::LastMonth => last.first_of_month(),
             Self::AllTime => status
                 .first_day
                 .as_deref()
@@ -161,7 +170,7 @@ impl Range {
         };
         Days {
             first: first.to_string(),
-            last: today.to_string(),
+            last: last.to_string(),
         }
     }
 }
@@ -263,6 +272,9 @@ pub struct State {
     pub search: Search,
     pub sessions: List,
     pub projects: List,
+    /// The agents whose small projects Projects lists one by one; the empty id stands for every
+    /// agent together.
+    pub opened: BTreeSet<String>,
     /// The session open in Sessions.
     pub session: Option<String>,
     /// How far a page that does not fit the screen is scrolled.
@@ -298,6 +310,7 @@ impl State {
             search: Search::default(),
             sessions: List::default(),
             projects: List::default(),
+            opened: BTreeSet::new(),
             session: None,
             scroll: 0,
             table_top: 0,
@@ -947,16 +960,16 @@ impl State {
                         self.section = Section::Overview;
                         self.filtered();
                     }
-                    Some(Row::Project(row, _)) => {
+                    Some(Row::Project(row, _) | Row::Small(row, _)) => {
                         self.project = Some(row.project.id.clone());
                         self.section = Section::Overview;
                         self.filtered();
                     }
-                    Some(Row::Others(..)) => {
-                        self.overlay = Some(Overlay::Project {
-                            hover: 0,
-                            filter: String::new(),
-                        });
+                    Some(Row::Others(_, agent)) => {
+                        let agent = agent.unwrap_or_default().to_owned();
+                        if !self.opened.remove(&agent) {
+                            self.opened.insert(agent);
+                        }
                     }
                     None => {}
                 }
@@ -1193,6 +1206,7 @@ impl State {
                 model: model.cloned(),
             },
             search: None,
+            order: None,
             session: None,
         };
         let (agent, project, model) = (

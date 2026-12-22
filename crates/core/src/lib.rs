@@ -21,3 +21,4 @@ pub mod tokens;
 pub mod transcript;
 pub mod usage_endpoint;
 pub mod vscode;
+pub mod worktree;

@@ -1,4 +1,4 @@
-// Sessions: every session in the chosen days, most recent first, a page at a time; each opens its
+// Sessions: every session in the chosen days, a page at a time, in the order chosen; each opens its
 // detail.
 
 import type { MouseEvent } from "react";
@@ -6,13 +6,14 @@ import type { MouseEvent } from "react";
 import type { Model, SessionRow } from "@agent-dashboard/protocol";
 
 import { useStatus } from "../context";
-import { useRequest } from "../data";
+import { useKept, useRequest } from "../data";
 import { agentName } from "../agents";
 import { compact, dayAndTime, duration, grouped, money } from "../format";
 import { seriesFill } from "../models";
 import { isRunning } from "../sessions";
-import { SearchField } from "../ui/controls";
-import { Check, ChevronDown, Warning } from "../ui/icons";
+import { tokensOf } from "../projects";
+import { SearchField, SortHeading } from "../ui/controls";
+import { Check, Warning } from "../ui/icons";
 import { Pill, TableScroll } from "../ui/panels";
 import { toTop } from "../ui/scroll";
 import { useNow } from "../ui/time";
@@ -20,20 +21,19 @@ import { useView } from "../view";
 import {
   AgentMenu,
   COST_WORDS,
-  costName,
+  CostHeading,
   costText,
   ModelMenu,
   ProjectMenu,
   promptsNote,
   RangeMenu,
   SectionHead,
-  tokensOf,
   useAgents,
   useDays,
   useFilters,
   useExportScope,
   useProvenance,
-  useRangeText,
+  useRange,
   useSeries,
 } from "./common";
 import { ExportMenu } from "../exports";
@@ -55,16 +55,15 @@ function SessionList() {
   const { view, change } = useView();
   const days = useDays();
   const filters = useFilters();
-  const rangeText = useRangeText();
-  const page = useRequest("sessions", {
-    days,
-    filters,
-    search: view.search === "" ? null : view.search,
-    offset: view.offset,
-    limit: PAGE,
-  }).data;
-  const overview = useRequest("overview", { days, filters }).data;
-  const provenance = useProvenance(overview?.totals);
+  const range = useRange();
+  const search = view.search === "" ? null : view.search;
+  const order = view.sessionOrder;
+  const params = { days, filters, search, order, offset: view.offset, limit: PAGE };
+  const answer = useRequest("sessions", params);
+  const kept = useKept(params, answer);
+  const page = kept?.data;
+  const offset = kept?.params.offset ?? 0;
+  const provenance = useProvenance(page?.totals);
   const agents = useAgents();
   // With several agents in view, each row says whose session it is; Claude Code's own figure
   // applies to Claude Code's sessions only.
@@ -72,26 +71,35 @@ function SessionList() {
   const claude = agents.includes("claude-code");
   const prompts = (page?.rows ?? []).reduce((sum, row) => sum + row.totals.perPromptRequests, 0);
   const summary =
-    page && overview && view.search === ""
-      ? `${grouped(page.total)} ${page.total === 1 ? "session" : "sessions"} ${
-          rangeText === "today" ? "today" : `in the ${rangeText}`
-        } · ${money(overview.totals.cost.total)} ${COST_WORDS[provenance]}`
-      : page
-        ? `${grouped(page.total)} ${page.total === 1 ? "session matches" : "sessions match"}`
-        : undefined;
+    page &&
+    `${grouped(page.total)} ${
+      kept.params.search === null
+        ? `${page.total === 1 ? "session" : "sessions"} ${range.phrase}`
+        : page.total === 1
+          ? "session matches"
+          : "sessions match"
+    } · ${money(page.totals.cost.total)} ${COST_WORDS[provenance]}`;
+  const narrowed =
+    search !== null || filters.agent !== null || filters.project !== null || filters.model !== null;
   const total = page?.total ?? 0;
   const exportScope = useExportScope(
     total,
     "session",
     "sessions",
-    total > PAGE ? "that match, not only this page" : "that match",
+    total > PAGE ? "that match, not only this page" : total === 1 ? "that matches" : "that match",
   );
+  const heading = {
+    order,
+    onSort: (sessionOrder: typeof order) => {
+      change({ sessionOrder });
+    },
+  };
   return (
     <div className="section">
       <SectionHead title="Sessions" summary={summary}>
         <SearchField
           label="Search sessions"
-          placeholder="Search titles"
+          placeholder="Search titles and projects"
           value={view.search}
           onChange={(search) => {
             change({ search });
@@ -106,13 +114,14 @@ function SessionList() {
             dataset: "sessions",
             days,
             filters,
-            search: view.search === "" ? null : view.search,
+            search,
+            order,
           }}
           scope={exportScope}
           className="button export-button"
         />
       </SectionHead>
-      <section aria-label="Sessions" className="panel list">
+      <section aria-label="Sessions" aria-busy={answer.data === undefined} className="panel list">
         <TableScroll label="Sessions">
           <table className="data sessions">
             <thead>
@@ -123,20 +132,27 @@ function SessionList() {
                     Agent
                   </th>
                 )}
-                <th scope="col" aria-sort="descending">
-                  <span className="sorted">
-                    Started
-                    <ChevronDown size={12} stroke={2.25} />
-                  </span>
-                </th>
-                <th scope="col">Duration</th>
+                <SortHeading figure="started" {...heading}>
+                  Started
+                </SortHeading>
+                <SortHeading figure="duration" {...heading}>
+                  Duration
+                </SortHeading>
                 <th scope="col" className="left">
                   Models
                 </th>
-                <th scope="col">Requests</th>
-                <th scope="col">Subagents</th>
-                <th scope="col">Tokens</th>
-                <th scope="col">{costName(provenance)}</th>
+                <SortHeading figure="requests" {...heading}>
+                  Requests
+                </SortHeading>
+                <SortHeading figure="subagents" {...heading}>
+                  Subagents
+                </SortHeading>
+                <SortHeading figure="tokens" {...heading}>
+                  Tokens
+                </SortHeading>
+                <SortHeading figure="cost" {...heading}>
+                  <CostHeading provenance={provenance} />
+                </SortHeading>
                 {claude && (
                   <th scope="col" className="left">
                     Claude Code's own figure
@@ -152,16 +168,29 @@ function SessionList() {
           </table>
         </TableScroll>
         {page?.total === 0 && (
-          <p className="note empty-list">
-            {view.search === "" ? "No sessions in these days." : "No session matches the search."}
-          </p>
+          <div className="empty-list">
+            <p className="note">
+              {narrowed ? "No session in these days matches." : "No sessions in these days."}
+            </p>
+            {narrowed && (
+              <button
+                type="button"
+                className="button small raised"
+                onClick={() => {
+                  change({ search: "", agent: null, project: null, model: null });
+                }}
+              >
+                Clear the search and filters
+              </button>
+            )}
+          </div>
         )}
         {page && page.total > 0 && (
           <div className="pages">
             <span>
-              Showing {grouped(view.offset + 1)} to{" "}
-              {grouped(Math.min(page.total, view.offset + page.rows.length))} of{" "}
-              {grouped(page.total)} sessions
+              Showing {grouped(offset + 1)} to{" "}
+              {grouped(Math.min(page.total, offset + page.rows.length))} of {grouped(page.total)}{" "}
+              {page.total === 1 ? "session" : "sessions"}
             </span>
             <div className="actions">
               <button
@@ -233,7 +262,15 @@ function Row({
             <span className="title-text">{row.title ?? "Untitled session"}</span>
             {running && <Pill tone="accent">Running</Pill>}
           </span>
-          <span className="mono session-project">{row.project.name}</span>
+          <span className="mono session-project">
+            <span className="whole">{row.project.name}</span>
+            {row.worktree && (
+              <>
+                {" · "}
+                <span className="whole">{row.worktree.name}</span>
+              </>
+            )}
+          </span>
         </a>
       </th>
       {agent && <td className="left nowrap">{agentName(row.agent)}</td>}

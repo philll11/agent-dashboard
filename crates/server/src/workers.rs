@@ -217,10 +217,13 @@ fn read_once(
     // Every read ends with its progress complete, so that the client knows when it last read,
     // even when nothing new was there.
     notify(client, "ingest/progress", Progress { done: total, total });
-    if let Some(report) = report
-        && report.requests_changed > announced
-    {
-        history_changed(app, client, report.changed_between);
+    if let Some(report) = report {
+        if report.projects_joined > 0 {
+            // Requests of any day may count with another project.
+            notify(client, "history/changed", HistoryChanged { days: None });
+        } else if report.requests_changed > announced {
+            history_changed(app, client, report.changed_between);
+        }
     }
 }
 
@@ -252,6 +255,9 @@ struct Marks {
     limits: Option<i64>,
     endpoint: (Option<i64>, Option<&'static str>),
     requests: (u64, u64, Option<i64>),
+    /// The projects, and those among them that count with another, which decide what a request
+    /// counts with.
+    projects: (u64, u64),
     /// A fingerprint of the shared settings.
     settings: u64,
     /// A fingerprint of the price table a check accepted, which prices every request.
@@ -341,6 +347,7 @@ fn watch_history(
                             notify(client, "limits/changed", ());
                         }
                         if before.requests != now_marks.requests
+                            || before.projects != now_marks.projects
                             || before.prices != now_marks.prices
                         {
                             notify(client, "history/changed", HistoryChanged { days: None });
@@ -376,6 +383,7 @@ fn read_marks(history: &History, now_ms: i64) -> Option<Marks> {
             endpoint.outcome.map(usage_endpoint::Outcome::as_str),
         ),
         requests: history.recent_requests(now_ms - RECENT_MS).ok()?,
+        projects: history.project_counts().ok()?,
     })
 }
 

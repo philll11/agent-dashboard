@@ -20,6 +20,7 @@
     - button /\d+ days/ [pressed]
     - button "This month"
     - button "All time"
+  - button "Other dates"
   - 'button "Agent: All agents"'
   - 'button "Project: All projects"'
   - 'button "Model: All models"'
@@ -86,23 +87,56 @@
     - region "Claude Code's top projects":
       - heading "Claude Code" [level=3]
       - list:
-        - listitem: /agent-dashboard , \$\d+\.\d+/
-        - listitem: /api-gateway , \$\d+\.\d+/
-        - listitem: /website , \$\d+\.\d+/
-        - listitem: /Other projects , \$\d+\.\d+/
+        - listitem:
+          - link "agent-dashboard":
+            - /url: "#project--home-you-code-agent-dashboard"
+          - text: /, \$\d+\.\d+/
+        - listitem:
+          - link "api-gateway":
+            - /url: "#project--home-you-code-api-gateway"
+          - text: /, \$\d+\.\d+/
+        - listitem:
+          - link "website":
+            - /url: "#project--home-you-code-website"
+          - text: /, \$\d+\.\d+/
+        - listitem:
+          - link "Other projects":
+            - /url: "#projects"
+          - text: /, \$\d+\.\d+/
     - region "Copilot CLI's top projects":
       - heading "Copilot CLI" [level=3]
       - list:
-        - listitem: /infra , \$\d+\.\d+/
-        - listitem: /walkthrough , \$\d+\.\d+/
-        - listitem: /agent-dashboard , \$\d+\.\d+/
-        - listitem: /Other projects , \$\d+\.\d+/
+        - listitem:
+          - link "infra":
+            - /url: "#project--home-you-code-infra"
+          - text: /, \$\d+\.\d+/
+        - listitem:
+          - link "walkthrough":
+            - /url: "#project--home-you-code-walkthrough"
+          - text: /, \$\d+\.\d+/
+        - listitem:
+          - link "agent-dashboard":
+            - /url: "#project--home-you-code-agent-dashboard"
+          - text: /, \$\d+\.\d+/
+        - listitem:
+          - link "Other projects":
+            - /url: "#projects"
+          - text: /, \$\d+\.\d+/
     - region "Copilot in VS Code's top projects":
       - heading "Copilot in VS Code" [level=3]
       - list:
-        - listitem: /agent-dashboard , \$\d+\.\d+/
-        - listitem: /infra , \$\d+\.\d+/
-        - listitem: /website , \$\d+\.\d+/
+        - listitem:
+          - link "agent-dashboard":
+            - /url: "#project--home-you-code-agent-dashboard"
+          - text: /, \$\d+\.\d+/
+        - listitem:
+          - link "infra":
+            - /url: "#project--home-you-code-infra"
+          - text: /, \$\d+\.\d+/
+        - listitem:
+          - link "website":
+            - /url: "#project--home-you-code-website"
+          - text: /, \$\d+\.\d+/
   - region /Models · last \d+ days/:
     - heading /Models · last \d+ days/ [level=2]
     - text: /\d+% of input read from cache/

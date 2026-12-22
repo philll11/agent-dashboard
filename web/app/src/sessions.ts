@@ -30,7 +30,7 @@ function within(inner: string, outer: string): boolean {
   return inner === outer || inner.startsWith(outer.endsWith("/") ? outer : `${outer}/`);
 }
 
-/** How a project's folder stands to the folders VS Code has open: `inside` when it is one of them
+/** How a session's folder stands to the folders VS Code has open: `inside` when it is one of them
  * or inside one, `around` when it holds one, such as a repository whose part VS Code has open. */
 export function relation(
   path: string | null | undefined,
@@ -42,6 +42,17 @@ export function relation(
   if (folders.some((folder) => within(project, folder))) return "inside";
   if (folders.some((folder) => within(folder, project))) return "around";
   return undefined;
+}
+
+/** The folder a session ran in, as far as its project tells: its git worktree's, or its
+ * project's. */
+function folderOf(row: SessionRow): string | null | undefined {
+  return row.worktree?.path ?? row.project.path;
+}
+
+/** A session's project, and the git worktree it ran in: `app`, or `app · fix-login`. */
+export function placeOf({ project, worktree }: Pick<SessionRow, "project" | "worktree">): string {
+  return worktree ? `${project.name} · ${worktree.name}` : project.name;
 }
 
 /** The latest session, by its last request, and whether its project is one VS Code has open. */
@@ -59,10 +70,10 @@ export function latestSession(rows: readonly SessionRow[], open: OpenFolders): L
       (best, row) => (best === undefined || row.lastMs > best.lastMs ? row : best),
       undefined,
     );
-  const inside = latest(rows.filter((row) => relation(row.project.path, open) === "inside"));
+  const inside = latest(rows.filter((row) => relation(folderOf(row), open) === "inside"));
   if (inside) return { row: inside, here: true };
-  const around = rows.filter((row) => relation(row.project.path, open) === "around");
-  const depth = (row: SessionRow) => comparable(row.project.path ?? "", open.ignoreCase).length;
+  const around = rows.filter((row) => relation(folderOf(row), open) === "around");
+  const depth = (row: SessionRow) => comparable(folderOf(row) ?? "", open.ignoreCase).length;
   const nearest = Math.max(...around.map(depth));
   const enclosing = latest(around.filter((row) => depth(row) === nearest));
   if (enclosing) return { row: enclosing, here: true };

@@ -892,3 +892,238 @@ fn a_history_too_new_to_read_answers_with_a_code_of_its_own() {
         "{answer}"
     );
 }
+
+/// Three sessions of one repository, two of them in git worktrees of it, and one elsewhere, with
+/// a different figure largest in each.
+fn sessions_in_worktrees() -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join(".claude");
+    let history = dir.path().join("history.sqlite");
+    let app = "/home/ada/code/app";
+    for (session, cwd, title, requests, seconds) in [
+        ("main", app.to_owned(), "Fix the importer", 1, 1),
+        (
+            "gate",
+            format!("{app}/.claude/worktrees/bugs-gate"),
+            "Review the gate",
+            3,
+            5,
+        ),
+        (
+            "web",
+            format!("{app}/.claude/worktrees/redesign/web"),
+            "",
+            2,
+            9,
+        ),
+        (
+            "site",
+            "/home/ada/site".to_owned(),
+            "Draft the release notes",
+            1,
+            1,
+        ),
+    ] {
+        let hour = ["main", "gate", "web", "site"]
+            .iter()
+            .position(|name| *name == session)
+            .unwrap();
+        let mut records: Vec<Value> = (0..requests)
+            .map(|n| {
+                let second = if n + 1 == requests { seconds } else { 0 };
+                let mut record = request(
+                    &format!("{session}-{n}"),
+                    "claude-opus-5-5",
+                    &today_at(&format!("0{hour}:00:0{second}")),
+                );
+                record["sessionId"] = json!(session);
+                record["cwd"] = json!(cwd);
+                record
+            })
+            .collect();
+        if !title.is_empty() {
+            records.push(json!({"type": "ai-title", "aiTitle": title, "sessionId": session}));
+        }
+        let folder = cwd.replace(|c: char| !c.is_ascii_alphanumeric(), "-");
+        let path = root
+            .join("projects")
+            .join(folder)
+            .join(format!("{session}.jsonl"));
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let mut file = fs::File::create(path).unwrap();
+        for record in &records {
+            writeln!(file, "{record}").unwrap();
+        }
+    }
+    (dir, root, history)
+}
+
+fn ids(page: &Value) -> Vec<&str> {
+    page["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["id"].as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_worktrees_sessions_count_with_their_repository() {
+    let (dir, root, history) = sessions_in_worktrees();
+    let mut server = Server::start_with(dir, root.clone(), history);
+    server.wait_for(|message| {
+        message["method"] == "ingest/progress"
+            && message["params"]["done"] == message["params"]["total"]
+    });
+    let days = json!({"first": TODAY, "last": TODAY});
+
+    let overview = server.result("overview", &json!({"days": days}));
+    let rows: Vec<(&str, u64, Vec<&str>)> = overview["projects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            (
+                row["project"]["name"].as_str().unwrap(),
+                row["totals"]["requests"].as_u64().unwrap(),
+                row["worktrees"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|worktree| worktree["name"].as_str().unwrap())
+                    .collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("app", 4, vec!["bugs-gate"]),
+            // A folder inside a worktree is that folder of the repository.
+            ("web", 2, vec!["redesign"]),
+            ("site", 1, vec![]),
+        ]
+    );
+    let choices = server.result("choices", &json!(null));
+    assert_eq!(choices["projects"].as_array().unwrap().len(), 3);
+
+    // A filter remembered from before the worktree counted with its repository still works.
+    for project in [
+        "-home-ada-code-app",
+        "-home-ada-code-app--claude-worktrees-bugs-gate",
+    ] {
+        let page = server.result(
+            "sessions",
+            &json!({"days": days, "limit": 10, "filters": {"project": project}}),
+        );
+        assert_eq!(ids(&page), ["gate", "main"], "{project}");
+        assert_eq!(page["rows"][0]["worktree"]["name"], "bugs-gate");
+        assert_eq!(page["rows"][1]["worktree"], json!(null));
+    }
+
+    let detail = server.result("session", &json!({"id": "gate"}));
+    assert_eq!(detail["project"]["name"], "app");
+    assert_eq!(detail["worktree"]["name"], "bugs-gate");
+    // Its transcript is where its own folder's are.
+    let transcript = Path::new(detail["transcript"].as_str().unwrap());
+    assert!(transcript.starts_with(&root) && transcript.is_file());
+}
+
+#[test]
+fn sessions_are_found_by_folder_and_worktree_and_put_in_any_order() {
+    let (dir, root, history) = sessions_in_worktrees();
+    let mut server = Server::start_with(dir, root, history);
+    server.wait_for(|message| {
+        message["method"] == "ingest/progress"
+            && message["params"]["done"] == message["params"]["total"]
+    });
+    let days = json!({"first": TODAY, "last": TODAY});
+    let mut page = |search: Option<&str>, order: Value| {
+        server.result(
+            "sessions",
+            &json!({"days": days, "limit": 10, "search": search, "order": order}),
+        )
+    };
+
+    for (search, found) in [
+        ("bugs-gate", vec!["gate"]),
+        ("code/app", vec!["web", "gate", "main"]),
+        ("notes DRAFT", vec!["site"]),
+        ("redesign", vec!["web"]),
+        ("ada", vec![]),
+    ] {
+        let page = page(Some(search), json!(null));
+        assert_eq!(ids(&page), found, "searching for {search}");
+        assert_eq!(page["total"], found.len());
+    }
+    for (by, ascending, order) in [
+        ("started", false, ["site", "web", "gate", "main"]),
+        ("started", true, ["main", "gate", "web", "site"]),
+        ("duration", false, ["web", "gate", "site", "main"]),
+        ("requests", false, ["gate", "web", "site", "main"]),
+        // Those that are equal still come with the one started last first.
+        ("requests", true, ["site", "main", "web", "gate"]),
+        ("tokens", false, ["gate", "web", "site", "main"]),
+        ("cost", false, ["gate", "web", "site", "main"]),
+        ("subagents", true, ["site", "web", "gate", "main"]),
+    ] {
+        let page = page(None, json!({"by": by, "ascending": ascending}));
+        assert_eq!(ids(&page), order, "by {by}, ascending {ascending}");
+    }
+
+    // The matches are added up whichever page shows.
+    let all = page(None, json!(null));
+    let some = page(Some("code/app"), json!(null));
+    assert_eq!(all["totals"]["requests"], 7);
+    assert_eq!(some["totals"]["requests"], 6);
+    let cost = |page: &Value| page["totals"]["cost"]["total"].as_f64().unwrap();
+    assert!((cost(&all) / 7.0 - cost(&some) / 6.0).abs() < 1e-9);
+}
+
+#[test]
+fn an_export_holds_what_the_search_shows_in_the_order_shown() {
+    let (dir, root, history) = sessions_in_worktrees();
+    let mut server = Server::start_with(dir, root, history);
+    server.wait_for(|message| {
+        message["method"] == "ingest/progress"
+            && message["params"]["done"] == message["params"]["total"]
+    });
+    let mut rows = |dataset: &str, search: &str, order: Value| -> Vec<Value> {
+        let path = server.dir.path().join(format!("{dataset}.json"));
+        server.result(
+            "export/save",
+            &json!({
+                "export": {
+                    "dataset": dataset,
+                    "format": "json",
+                    "days": {"first": TODAY, "last": TODAY},
+                    "filters": {},
+                    "search": search,
+                    "order": order,
+                },
+                "path": path,
+            }),
+        );
+        serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+    };
+    let field = |rows: &[Value], name: &str| -> Vec<Value> {
+        rows.iter().map(|row| row[name].clone()).collect()
+    };
+
+    let projects = rows("projects", "bugs-gate", Value::Null);
+    assert_eq!(field(&projects, "name"), ["app"]);
+    let sessions = rows(
+        "sessions",
+        "code/app",
+        json!({"by": "requests", "ascending": true}),
+    );
+    assert_eq!(field(&sessions, "session_id"), ["main", "web", "gate"]);
+    assert_eq!(
+        field(&sessions, "worktree"),
+        [
+            Value::Null,
+            json!("/home/ada/code/app/.claude/worktrees/redesign/web"),
+            json!("/home/ada/code/app/.claude/worktrees/bugs-gate"),
+        ]
+    );
+}

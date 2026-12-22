@@ -1,6 +1,6 @@
 //! Answers to the dashboard's requests, from the history and the core's queries.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use agent_dashboard_core::agent::Agent;
@@ -21,16 +21,17 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::app::{self, App};
-use crate::names::{model_name, project_names};
+use crate::names::{Names, model_name};
 use crate::protocol::{
     Access, AgentChoice, Choices, Cost, CostPoint, CostProvenance, Credit, Day, DayCost, Days,
     EndpointParams, FastPrices, Folder, FolderParams, FolderState, Health, HistoryFacts,
     ImportDone, ImportOffer, Imported, Initiators, Level, LongPrompt, Model, ModelDay, ModelRow,
     Overview, OverviewParams, PriceDrift, PriceRefresh, PriceRow, Prices, PricesParams, Project,
-    ProjectRow, Provenance, SessionDetail, SessionParams, SessionRow, SessionsPage, SessionsParams,
-    Settings, SettingsChange, Status, StatusLineApply, StatusLineParams, StatusLinePlan, Tokens,
-    Totals, WhoRow, WindowReading,
+    ProjectRow, Provenance, SessionDetail, SessionFigure, SessionOrder, SessionParams, SessionRow,
+    SessionsPage, SessionsParams, Settings, SettingsChange, Status, StatusLineApply,
+    StatusLineParams, StatusLinePlan, Tokens, Totals, WhoRow, WindowReading, Worktree,
 };
+use crate::search::Search;
 use crate::statusline;
 use crate::workers::Triggers;
 use crate::{Shared, lock};
@@ -265,7 +266,7 @@ impl Answers {
     fn overview(&mut self, app: &App, params: &OverviewParams) -> Result<Overview, Fault> {
         let range = range(app, &params.days)?;
         let history = self.history()?;
-        let names = project_names(history);
+        let names = Names::of(history);
         let filter = filter(&names, &params.filters)?;
         let summary = report::summary(history, &app.prices, range, &filter, &app.zone)?;
         Ok(Overview {
@@ -299,7 +300,8 @@ impl Answers {
                 .projects
                 .iter()
                 .map(|project| ProjectRow {
-                    project: project_of(&names, project.totals.project),
+                    project: names.project(project.totals.project),
+                    worktrees: worktrees(&names, &project.totals.worktrees),
                     sessions: project.totals.sessions,
                     last_ms: project.totals.last_ms,
                     totals: totals(&project.totals.totals),
@@ -325,10 +327,12 @@ impl Answers {
             range,
             &params.filters,
             params.search.as_deref(),
+            params.order.unwrap_or_default(),
         )?;
         let limit = params.limit.clamp(1, LONGEST_PAGE) as usize;
         Ok(SessionsPage {
             total: matching.len() as u64,
+            totals: totals(&added(&matching)),
             rows: matching
                 .into_iter()
                 .skip(params.offset as usize)
@@ -345,7 +349,7 @@ impl Answers {
             .ok_or_else(|| Fault::invalid(format!("The history holds no session {}", params.id)))?;
         let detail = report::session_detail(history, &app.prices, stored.key)?
             .ok_or_else(|| Fault::invalid(format!("Session {} has no requests", params.id)))?;
-        let names = project_names(history);
+        let names = Names::of(history);
         let reported = reconcile::reported_for(history, stored.key)?;
         let (reported_usd, drift) = own_figure(
             Some(&reported).filter(|reported| !reported.is_empty()),
@@ -374,14 +378,15 @@ impl Answers {
                 totals: totals(&model.totals),
             }));
         }
-        let project = project_of(&names, stored.project);
+        let project = names.project(stored.project);
+        let folder = names.transcript_folder(stored.folder);
         let transcript = app
             .roots
             .iter()
             .map(|root| {
                 root.path
                     .join("projects")
-                    .join(&project.id)
+                    .join(folder)
                     .join(format!("{}.jsonl", stored.session_id))
             })
             .find(|path| path.is_file())
@@ -400,6 +405,7 @@ impl Answers {
             id: stored.session_id,
             title: stored.title,
             project,
+            worktree: names.worktree(stored.folder).cloned(),
             transcript,
             first_ms: detail.first_ms,
             last_ms: detail.last_ms,
@@ -589,8 +595,8 @@ impl Answers {
 
     fn choices(&mut self, app: &App) -> Result<Choices, Fault> {
         let history = self.history()?;
-        let names = project_names(history);
-        let mut projects: Vec<Project> = names.keys().map(|&key| project_of(&names, key)).collect();
+        let names = Names::of(history);
+        let mut projects: Vec<Project> = names.projects().cloned().collect();
         projects.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
         let mut models: Vec<Model> = history
             .models()?
@@ -779,16 +785,12 @@ pub(crate) fn range(app: &App, days: &Days) -> Result<Range, Fault> {
     Ok(Range::days(first, last, &app.zone))
 }
 
-pub(crate) type Names = HashMap<ProjectKey, (String, Option<String>, String)>;
-
 pub(crate) fn filter(names: &Names, filters: &crate::protocol::Filters) -> Result<Filter, Fault> {
     let project = match &filters.project {
         None => None,
         Some(id) => Some(
             names
-                .iter()
-                .find(|(_, (_, _, folder))| folder == id)
-                .map(|(key, _)| *key)
+                .with_id(id)
                 .ok_or_else(|| Fault::invalid(format!("The history holds no project {id}")))?,
         ),
     };
@@ -863,60 +865,62 @@ fn apply_status_line(app: &App, params: &StatusLineApply) -> Result<bool, Fault>
 /// A session that matches, with what its row leaves out.
 pub(crate) struct Matching {
     pub row: SessionRow,
+    /// Its requests added up, as the core does.
+    pub totals: report::Totals,
     /// Requests its subagents made.
     pub subagent_requests: u64,
 }
 
-/// The sessions with requests in `range` that `filters` admit and whose title, id or project name
-/// contains `search`, the one started last first.
+/// The sessions with requests in `range` that `filters` admit and that `search` finds by title,
+/// id, project or folder, in `order`.
 pub(crate) fn matching_sessions(
     app: &App,
     history: &History,
     range: Range,
     filters: &crate::protocol::Filters,
     search: Option<&str>,
+    order: SessionOrder,
 ) -> Result<Vec<Matching>, Fault> {
-    let names = project_names(history);
+    let names = Names::of(history);
     let filter = filter(&names, filters)?;
     let stored: HashMap<_, _> = history
         .sessions()?
         .into_iter()
-        .map(|session| {
-            (
-                session.key,
-                (session.session_id, session.title, session.agent),
-            )
-        })
+        .map(|session| (session.key, session))
         .collect();
     let reported = reconcile::reported(history)?;
-    let search = search
-        .map(str::trim)
-        .filter(|search| !search.is_empty())
-        .map(str::to_lowercase);
+    let search = Search::of(search.unwrap_or_default());
     let mut matching: Vec<Matching> =
         report::sessions_matching(history, &app.prices, range, &filter)?
             .into_iter()
             .filter_map(|session| {
-                let (id, title, agent) = stored.get(&session.session)?.clone();
-                let project = project_of(&names, session.project);
-                let found = search.as_deref().is_none_or(|search| {
+                let stored = stored.get(&session.session)?.clone();
+                let project = names.project(session.project);
+                let worktree = names.worktree(stored.folder).cloned();
+                let found = search.finds(
                     [
-                        Some(id.as_str()),
-                        title.as_deref(),
+                        Some(stored.session_id.as_str()),
+                        stored.title.as_deref(),
                         Some(project.name.as_str()),
                     ]
                     .into_iter()
-                    .flatten()
-                    .any(|text| text.to_lowercase().contains(search))
-                });
+                    .flatten(),
+                    [
+                        project.path.as_deref(),
+                        worktree.as_ref().map(|worktree| worktree.path.as_str()),
+                    ]
+                    .into_iter()
+                    .flatten(),
+                );
                 let (reported_usd, drift) =
                     own_figure(reported.get(&session.session), &session.models);
                 found.then(|| Matching {
                     row: SessionRow {
-                        id,
-                        agent: agent.as_str().to_owned(),
-                        title,
+                        id: stored.session_id,
+                        agent: stored.agent.as_str().to_owned(),
+                        title: stored.title,
                         project,
+                        worktree,
                         first_ms: session.first_ms,
                         last_ms: session.last_ms,
                         models: session
@@ -929,32 +933,73 @@ pub(crate) fn matching_sessions(
                         reported_usd,
                         drift,
                     },
+                    totals: session.totals,
                     subagent_requests: session.subagents.requests,
                 })
             })
             .collect();
-    matching.sort_by(|a, b| {
-        b.row
-            .first_ms
-            .cmp(&a.row.first_ms)
-            .then_with(|| a.row.id.cmp(&b.row.id))
-    });
+    sort_sessions(&mut matching, order);
     Ok(matching)
 }
 
-pub(crate) fn project_of(names: &Names, key: ProjectKey) -> Project {
-    names.get(&key).map_or_else(
-        || Project {
-            id: String::new(),
-            name: String::new(),
-            path: None,
-        },
-        |(name, path, folder)| Project {
-            id: folder.clone(),
-            name: name.clone(),
-            path: path.clone(),
-        },
-    )
+/// Puts sessions in `order`; those that are equal in it, the one started last first.
+fn sort_sessions(sessions: &mut [Matching], order: SessionOrder) {
+    let figure = |a: &Matching, b: &Matching| match order.by {
+        SessionFigure::Started => a.row.first_ms.cmp(&b.row.first_ms),
+        SessionFigure::Duration => {
+            let length = |session: &Matching| session.row.last_ms - session.row.first_ms;
+            length(a).cmp(&length(b))
+        }
+        SessionFigure::Requests => a.totals.requests.cmp(&b.totals.requests),
+        SessionFigure::Subagents => a.row.subagents.cmp(&b.row.subagents),
+        SessionFigure::Tokens => {
+            let all = |session: &Matching| {
+                let tokens = session.totals.tokens;
+                tokens.input
+                    + tokens.output
+                    + tokens.cache_read
+                    + tokens.cache_write_5m
+                    + tokens.cache_write_1h
+            };
+            all(a).cmp(&all(b))
+        }
+        SessionFigure::Cost => a.totals.cost.total().total_cmp(&b.totals.cost.total()),
+    };
+    sessions.sort_by(|a, b| {
+        let by_figure = figure(a, b);
+        let by_figure = if order.ascending {
+            by_figure
+        } else {
+            by_figure.reverse()
+        };
+        by_figure
+            .then_with(|| b.row.first_ms.cmp(&a.row.first_ms))
+            .then_with(|| a.row.id.cmp(&b.row.id))
+    });
+}
+
+/// The sessions added up, in one order whatever theirs is, so that the same sessions always show
+/// the same cents.
+fn added(sessions: &[Matching]) -> report::Totals {
+    let mut parts: Vec<&Matching> = sessions.iter().collect();
+    parts.sort_by(|a, b| a.row.id.cmp(&b.row.id));
+    let mut sum = report::Totals::default();
+    for part in parts {
+        sum.merge(&part.totals);
+    }
+    sum
+}
+
+/// The git worktrees of the folders in `folders`, by name.
+pub(crate) fn worktrees(names: &Names, folders: &BTreeSet<ProjectKey>) -> Vec<Worktree> {
+    let mut found: Vec<Worktree> = folders
+        .iter()
+        .filter_map(|folder| names.worktree(*folder).cloned())
+        .collect();
+    found.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.path.cmp(&b.path)));
+    // Two spellings of a worktree's folder are one worktree.
+    found.dedup();
+    found
 }
 
 fn model_of(app: &App, id: &str) -> Model {

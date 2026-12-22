@@ -18,7 +18,7 @@ use crate::roots::DataRoot;
 use crate::transcript::{
     self, ModelUsage, Parser, Read, Record, RequestRecord, SessionDetails, Transcript,
 };
-use crate::{copilot, stats_cache, vscode};
+use crate::{copilot, stats_cache, vscode, worktree};
 
 /// How much of a transcript one read takes in, so that a large transcript is written in parts.
 const CHUNK_BYTES: u64 = 8 << 20;
@@ -47,6 +47,9 @@ pub struct Report {
     pub changed_between: Option<(i64, i64)>,
     /// Lines that this version cannot read.
     pub unreadable_lines: u64,
+    /// Projects found to count with another from then on, such as a git worktree's with its
+    /// repository's.
+    pub projects_joined: u64,
     /// Days with tokens from Claude Code's statistics, summed over the data roots.
     pub daily_totals: u64,
     /// Files that could not be read, such as a transcript Claude Code deleted meanwhile, with the
@@ -358,7 +361,59 @@ fn read_transcripts(
         })
     })?;
     report.stopped = flow.is_break();
+    if !report.stopped {
+        report.projects_joined = join_projects(history)?;
+    }
     Ok(report)
+}
+
+/// Looks at the working folder of every project not looked at before, and has those that stand for
+/// another's folder count with it; says how many did. Looking once, soon after a session's first
+/// request, finds a git worktree while it is still there.
+fn join_projects(history: &mut History) -> Result<u64, HistoryError> {
+    let unchecked = history.unchecked_projects()?;
+    if unchecked.is_empty() {
+        return Ok(0);
+    }
+    let checked: Vec<(ProjectKey, Option<String>)> = unchecked
+        .into_iter()
+        .map(|(project, transcripts, folder)| {
+            let with = worktree::counts_with(&folder)
+                .or_else(|| under_a_small_drive(&transcripts, &folder).then_some(folder));
+            (project, with)
+        })
+        .collect();
+    history.write(|w| {
+        let mut joined = 0;
+        for (project, folder) in &checked {
+            let with = match folder {
+                Some(folder) => {
+                    let known = project_of(w, Some(folder))?;
+                    // The project of a small drive letter can be the one the folder is known by,
+                    // until the capital one has a project.
+                    Some(if known == *project {
+                        w.project(&transcript::project_folder(folder), Some(folder))?
+                    } else {
+                        known
+                    })
+                }
+                None => None,
+            };
+            joined += u64::from(with.is_some());
+            w.project_checked(*project, with)?;
+        }
+        Ok(joined)
+    })
+}
+
+/// Whether `transcripts` is where Claude Code would keep the transcripts of `folder`, but for its
+/// drive letter being a small one: it takes the letter from how it was started, and the folder
+/// from what the system says.
+fn under_a_small_drive(transcripts: &str, folder: &str) -> bool {
+    let own = transcript::project_folder(folder);
+    own != transcripts
+        && own.eq_ignore_ascii_case(transcripts)
+        && own.get(1..) == transcripts.get(1..)
 }
 
 /// Reads changed transcripts, taking the next one nobody has taken yet, until none is left or

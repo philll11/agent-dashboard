@@ -16,12 +16,18 @@ use crate::tui::state::{Section, State, day};
 const SMALL_SHARE: f64 = 0.02;
 
 /// A row of the table: an agent with the totals of its projects, while usage splits by agent;
-/// one project; or the small ones together. A project and the small ones carry their agent's id
-/// while usage splits by agent.
+/// one project; the small ones together; or, under those while they are open, a small one. All but
+/// the agent carry their agent's id while usage splits by agent.
 pub enum Row<'a> {
     Agent(&'a str, &'a Overview),
     Project(&'a ProjectRow, Option<&'a str>),
     Others(Vec<&'a ProjectRow>, Option<&'a str>),
+    Small(&'a ProjectRow, Option<&'a str>),
+}
+
+/// Whether the small projects of `agent`, or of every agent together, are listed one by one.
+fn is_open(state: &State, agent: Option<&str>) -> bool {
+    state.opened.contains(agent.unwrap_or_default())
 }
 
 /// The table's rows: the projects, highest cost first, with those under 2% of every project's
@@ -37,7 +43,7 @@ pub fn rows(state: &State) -> Vec<Row<'_>> {
     };
     let total = overview.totals.cost.total;
     if !state.by_agent() {
-        return project_rows(&overview.projects, total, None);
+        return project_rows(state, &overview.projects, total, None);
     }
     let Some(parts) = state.agent_overviews(state.projects_request()) else {
         return Vec::new();
@@ -46,6 +52,7 @@ pub fn rows(state: &State) -> Vec<Row<'_>> {
     for (agent, part) in parts {
         rows.push(Row::Agent(agent, part));
         rows.extend(project_rows(
+            state,
             &part.projects,
             part.totals.cost.total,
             Some(agent),
@@ -55,8 +62,9 @@ pub fn rows(state: &State) -> Vec<Row<'_>> {
 }
 
 /// The rows of `projects`, of `agent` where usage splits by agent, with those under 2% of `total`
-/// together when there are several.
+/// together when there are several, and each under that row while it is open.
 fn project_rows<'a>(
+    state: &State,
     projects: &'a [ProjectRow],
     total: f64,
     agent: Option<&'a str>,
@@ -71,7 +79,9 @@ fn project_rows<'a>(
             .filter(|row| !small.iter().any(|other| std::ptr::eq(*other, *row)))
             .map(|row| Row::Project(row, agent))
             .collect();
+        let each = is_open(state, agent).then(|| small.clone());
         rows.push(Row::Others(small, agent));
+        rows.extend(each.into_iter().flatten().map(|row| Row::Small(row, agent)));
         rows
     } else {
         projects
@@ -86,7 +96,9 @@ fn project_rows<'a>(
 /// project, as ids.
 pub fn selected_for_chart(state: &State) -> (Option<String>, Option<String>) {
     match rows(state).get(state.projects.selected) {
-        Some(Row::Project(row, agent)) => (Some(row.project.id.clone()), agent.map(str::to_owned)),
+        Some(Row::Project(row, agent) | Row::Small(row, agent)) => {
+            (Some(row.project.id.clone()), agent.map(str::to_owned))
+        }
         Some(Row::Agent(agent, _) | Row::Others(_, Some(agent))) => {
             (None, Some((*agent).to_owned()))
         }
@@ -118,7 +130,7 @@ struct Figures {
 fn figures(state: &State, row: &Row<'_>) -> Figures {
     let projects: Vec<&ProjectRow> = match row {
         Row::Agent(_, overview) => overview.projects.iter().collect(),
-        Row::Project(project, _) => vec![*project],
+        Row::Project(project, _) | Row::Small(project, _) => vec![*project],
         Row::Others(projects, _) => projects.clone(),
     };
     let mut daily: std::collections::HashMap<jiff::civil::Date, f64> =
@@ -131,8 +143,11 @@ fn figures(state: &State, row: &Row<'_>) -> Figures {
     Figures {
         name: match row {
             Row::Agent(agent, _) => agent_name(state, agent),
-            Row::Project(project, _) => clean(&project.project.name),
-            Row::Others(..) => "Other projects".to_owned(),
+            Row::Project(project, _) | Row::Small(project, _) => clean(&project.project.name),
+            Row::Others(_, agent) => format!(
+                "Other projects {}",
+                if is_open(state, *agent) { "▼" } else { "►" }
+            ),
         },
         sessions: projects.iter().map(|project| project.sessions).sum(),
         last_ms: projects
@@ -147,7 +162,7 @@ fn figures(state: &State, row: &Row<'_>) -> Figures {
             .sum(),
         cost: match row {
             Row::Agent(_, overview) => cost_text(&overview.totals),
-            Row::Project(project, _) => cost_text(&project.totals),
+            Row::Project(project, _) | Row::Small(project, _) => cost_text(&project.totals),
             Row::Others(projects, _) => money(
                 projects
                     .iter()
@@ -220,13 +235,18 @@ pub fn draw(c: &mut Canvas, state: &State) {
     let rows = rows(state);
     table(c, state, &rows);
     chart_below(c, state, &rows);
+    let enter = match rows.get(state.projects.selected) {
+        Some(Row::Others(_, agent)) if is_open(state, *agent) => "close",
+        Some(Row::Others(..)) => "open",
+        _ => "filter",
+    };
     footer(
         c,
         state,
         &[
             ("q", "quit"),
             ("←→", "sections"),
-            ("Enter", "filter"),
+            ("Enter", enter),
             ("t", "table view"),
             ("e", "export"),
             ("?", "help"),
@@ -277,7 +297,8 @@ fn table(c: &mut Canvas, state: &State, rows: &[Row<'_>]) {
     };
     let projects: Vec<&Row<'_>> = rows
         .iter()
-        .filter(|row| !matches!(row, Row::Agent(..)))
+        // Neither an agent nor a small project is counted twice.
+        .filter(|row| matches!(row, Row::Project(..) | Row::Others(..)))
         .collect();
     if projects.is_empty() {
         c.text(4, heading + 1, "No projects in these days.", theme.muted());
@@ -325,14 +346,12 @@ fn project_line(c: &mut Canvas, state: &State, row: &Row<'_>, y: i32, columns: &
             (6, theme.strong())
         }
         Row::Project(_, agent) => (if agent.is_some() { 6 } else { 4 }, theme.text()),
+        Row::Small(_, agent) => (if agent.is_some() { 8 } else { 6 }, theme.text()),
         Row::Others(_, agent) => (if agent.is_some() { 6 } else { 4 }, theme.muted()),
     };
-    c.text(
-        x,
-        y,
-        &fit(&figures.name, columns.sessions_end - 9 - x),
-        style,
-    );
+    // The mark that the small projects open or close must show at every width.
+    let room = columns.sessions_end - 9 - x + i32::from(matches!(row, Row::Others(..))) * 2;
+    c.text(x, y, &fit(&figures.name, room), style);
     c.right(
         columns.sessions_end,
         y,
@@ -370,12 +389,14 @@ fn chart_below(c: &mut Canvas, state: &State, rows: &[Row<'_>]) {
     let area = (0, 2 + table_h, c.w, c.h - 3 - table_h);
     let name = match rows.get(state.projects.selected) {
         // Both agents may work in a project of the same name.
-        Some(Row::Project(project, Some(agent))) => format!(
+        Some(Row::Project(project, Some(agent)) | Row::Small(project, Some(agent))) => format!(
             "{} · {}",
             clean(&project.project.name),
             agent_name(state, agent)
         ),
-        Some(Row::Project(project, None)) => clean(&project.project.name),
+        Some(Row::Project(project, None) | Row::Small(project, None)) => {
+            clean(&project.project.name)
+        }
         Some(Row::Agent(agent, _) | Row::Others(_, Some(agent))) => agent_name(state, agent),
         _ => "All projects".to_owned(),
     };

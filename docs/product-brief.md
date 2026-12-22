@@ -54,13 +54,13 @@ The desktop app and VS Code's dashboard, in its view and its tab, share these se
 | Section | Answers | Content |
 |---|---|---|
 | Overview | Jobs 1 and 2 | Plan window meters by agent with reset times; today, this week and this month (tokens, cost with its provenance, split by agent); daily usage by model for the chosen range; top projects; cache efficiency |
-| Sessions | Job 3 | Sessions with title, agent, project, start, duration, models, requests, tokens, cost and, for Claude Code, reported session cost; each opens a session view with its requests over time, models, subagents, initiators for Copilot and attribution for Claude Code |
-| Projects | Jobs 3 and 4 | Projects with totals and trend; each opens its sessions and models |
+| Sessions | Job 3 | Sessions with title, agent, project, start, duration, models, requests, tokens, cost and, for Claude Code, reported session cost, sorted by any figure and found by title, project, folder or worktree; each opens a session view with its requests over time, models, subagents, initiators for Copilot and attribution for Claude Code |
+| Projects | Jobs 3 and 4 | Projects with totals, trend and last activity, a git worktree counted with its repository, sorted by any figure and found by name, folder or worktree; those under 2% of the cost together in a row that opens; each project opens its sessions |
 | Models | Jobs 3 and 4 | Tokens and cost per model over time; input, output, reasoning, cache writes and cache reads; fast mode |
 | Limits | Job 1 | Current limit snapshots by agent with provenance, age and reset countdown; plan-window use over time; connection status of each limit source |
 | Settings | Setup | Data roots by agent, imports, limit connections, price table version, time zone and first day of the week |
 
-Every section filters by date range (today, 7 days, 30 days, this month, all time, custom), agent, project and model, and every table exports to CSV and JSON.
+Every section filters by date range (today, 7 days, 30 days, this month, last month, all time, custom dates), agent, project and model, and every table exports to CSV and JSON.
 
 ### VS Code
 

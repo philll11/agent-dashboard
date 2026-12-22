@@ -507,6 +507,13 @@ a:hover {
   container-type: inline-size;
 }
 
+.range-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .range-menu {
   display: none;
 }
@@ -603,6 +610,17 @@ a:hover {
   color: var(--link-hover);
 }
 
+/* A button beside a row of others, while it is the one of them chosen. */
+.button.chosen {
+  background: var(--selected);
+  color: var(--selected-ink);
+  font-weight: 500;
+}
+
+.button.chosen:not(:focus-visible) {
+  outline: var(--selected-outline);
+}
+
 .button:disabled {
   opacity: 0.45;
   cursor: default;
@@ -679,13 +697,9 @@ a:hover {
   cursor: pointer;
 }
 
-.menu button.mono {
-  font-family: var(--mono);
-  font-size: 12px;
-}
-
 .menu .check {
   display: inline-flex;
+  flex: none;
   width: 14px;
 }
 
@@ -694,6 +708,132 @@ a:hover {
   background: var(--selected);
   color: var(--selected-ink);
   outline: var(--selected-outline);
+}
+
+/* The name of what a search picker has chosen, which may be longer than the filters have room for. */
+.picked {
+  overflow: hidden;
+  max-width: 220px;
+  text-overflow: ellipsis;
+}
+
+/* A menu that is searched: the box above its list, which alone scrolls. */
+.search-menu {
+  gap: 4px;
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  max-height: none;
+  overflow: visible;
+}
+
+.search-menu .search input {
+  flex: 1;
+  width: 0;
+}
+
+.search-menu ul {
+  position: relative;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.search-menu li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 5px 12px 5px 8px;
+  border-radius: var(--ctl-radius-in);
+  cursor: pointer;
+}
+
+.search-menu li:hover {
+  background: var(--hover-bg);
+}
+
+/* The option the keys are on, which the focus in the search box does not show. */
+.search-menu li.at {
+  background: var(--selected);
+  color: var(--selected-ink);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.found {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.found > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.found .mono {
+  font-size: 12px;
+}
+
+.found .found-folder {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* On the highlighted item the muted ink falls short of 4.5:1 in the dark themes. */
+.search-menu li.at .found-folder {
+  color: inherit;
+}
+
+.none-found {
+  padding: 6px 8px;
+}
+
+/* The two days of custom dates. */
+.menu.dates {
+  gap: 10px;
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  padding: 12px;
+  overflow: visible;
+}
+
+.date-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.date-fields .field {
+  flex: 1;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.menu.dates .button {
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--primary-line);
+  border-radius: var(--ctl-radius);
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+
+.menu.dates .button:hover {
+  background: var(--primary-hover);
+}
+
+.menu.dates .button:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.menu.dates .note.problem {
+  max-width: 300px;
+  font-size: 12px;
 }
 
 .search {
@@ -719,6 +859,10 @@ a:hover {
   background: transparent;
   color: var(--ink);
   outline: none;
+}
+
+.search input[type="search"] {
+  width: 180px;
 }
 
 .search input::placeholder {
@@ -1364,6 +1508,15 @@ a:hover {
   font-size: 12px;
 }
 
+.ranking a.name {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.ranking a.name:hover {
+  text-decoration: underline;
+}
+
 .share {
   height: 6px;
   border-radius: 3px;
@@ -1383,6 +1536,9 @@ a:hover {
      than the room scrolls here rather than widening the page. */
   position: relative;
   overflow-x: auto;
+  /* Room for the focus ring of what is at the table's edges, which scrolling would cut off. */
+  margin: -4px -8px;
+  padding: 4px 8px;
 }
 
 .data {
@@ -1445,6 +1601,11 @@ a:hover {
   font-weight: 500;
 }
 
+.data .agent-row .strong,
+.data .agent-row .project-title {
+  font-weight: 600;
+}
+
 .data .plain {
   font-weight: 400;
 }
@@ -1502,7 +1663,7 @@ a:hover {
 }
 
 .data.sessions {
-  min-width: 900px;
+  min-width: 980px;
 }
 
 .data.sessions thead th {
@@ -1514,11 +1675,62 @@ a:hover {
   background: var(--hover-row, color-mix(in srgb, var(--ink) 4%, transparent));
 }
 
-.sorted {
+/* A column's heading that sorts its table. Its arrow keeps its room while another column is the one
+   sorted by, so that the columns stay where they are. */
+.sort {
   display: inline-flex;
+  flex-direction: row-reverse;
   align-items: center;
   gap: 4px;
+  /* As tall as a line of text, with a target around it. */
+  margin: -4px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--ctl-radius-in);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  vertical-align: top;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+/* The arrow is on the side away from the column's edge, so that the heading lines up with it. */
+.data th:first-child .sort {
+  flex-direction: row;
+}
+
+.sort svg {
+  flex: none;
+  opacity: 0;
+}
+
+.sort.up svg {
+  rotate: 180deg;
+}
+
+.sort:hover,
+.sort:focus-visible,
+[aria-sort] .sort {
   color: var(--ink);
+}
+
+.sort:hover svg,
+.sort:focus-visible svg,
+[aria-sort] .sort svg {
+  opacity: 1;
+}
+
+/* Where a finger sorts there is no hover to show it, so every heading shows its arrow. */
+@media (hover: none) {
+  .sort svg {
+    opacity: 0.5;
+  }
+}
+
+/* A list whose next rows are on their way. */
+.panel.list[aria-busy="true"] tbody {
+  opacity: 0.6;
 }
 
 .session-cell {
@@ -1560,6 +1772,15 @@ a:hover {
   color: var(--muted);
 }
 
+/* A name that keeps to one line while its column has the room, and breaks anywhere rather than run
+   into the next column. */
+.session-project .whole {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
 .model-swatches {
   display: inline-flex;
   gap: 4px;
@@ -1574,8 +1795,13 @@ a:hover {
 
 /* The last column's longer notes wrap rather than widen a table that has no room for them. */
 .own-figure {
-  min-width: 160px;
+  min-width: 120px;
   text-wrap: balance;
+}
+
+/* A block, so that its text is level with the rest of the row whether or not it has an icon. */
+.own-figure .figure-check {
+  display: flex;
 }
 
 .figure-check.muted {
@@ -1602,6 +1828,10 @@ a:hover {
 }
 
 .empty-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   padding: 12px 0;
 }
 
@@ -1821,7 +2051,16 @@ a:hover {
 /* Projects. */
 
 .data.projects {
-  min-width: 860px;
+  min-width: 980px;
+}
+
+.data.projects thead th:first-child {
+  width: 25%;
+}
+
+/* A long name or folder takes more lines rather than push the figures out of view. */
+.data.projects .project-link {
+  overflow-wrap: anywhere;
 }
 
 .data.projects tbody th,
@@ -1836,6 +2075,43 @@ a:hover {
   gap: 1px;
   color: var(--ink);
   text-decoration: none;
+}
+
+/* A row under its agent's, and one of the small projects under theirs. */
+.project-link.depth-1 {
+  padding-left: 20px;
+}
+
+.project-link.depth-2 {
+  padding-left: 40px;
+}
+
+.project-link.others {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.others-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.others-title svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.project-link.others[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+
+.project-link.others:hover .project-title {
+  text-decoration: underline;
 }
 
 a.project-link:hover {
@@ -1856,7 +2132,7 @@ a.project-link:hover .project-title {
 }
 
 .share-column-narrow {
-  width: 18%;
+  width: 16%;
 }
 
 .ink-2 {
@@ -2014,7 +2290,8 @@ a.project-link:hover .project-title {
   gap: 6px;
 }
 
-.field select {
+.field select,
+.field input[type="date"] {
   min-height: 36px;
   padding: 0 10px;
   border: 1px solid var(--line);

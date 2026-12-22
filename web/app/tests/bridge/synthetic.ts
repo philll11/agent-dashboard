@@ -119,8 +119,11 @@ interface Subagent {
 }
 
 interface Session {
-  title: string;
+  /** `null` for a session Claude Code gave no title. */
+  title: string | null;
   project: string;
+  /** The git worktree of the project it ran in, where Claude Code makes them. */
+  worktree?: string;
   day: string;
   start: string;
   minutes: number;
@@ -137,6 +140,10 @@ interface Session {
   skill?: string;
   mcp?: [server: string, tool: string];
 }
+
+/** A small project whose sessions have no titles, so that only its name, its folder and what they
+ * cost can find them. */
+const UNTITLED = "terraform-modules";
 
 /** The sessions the design's boards show, by name. */
 const NAMED: Session[] = [
@@ -270,6 +277,7 @@ const NAMED: Session[] = [
   {
     title: "Schema for limit snapshots",
     project: "agent-dashboard",
+    worktree: "limit-schema",
     day: "2026-10-08",
     start: "09:05",
     minutes: 160,
@@ -461,7 +469,10 @@ function workingFolder(cwd: string, options: Options): string {
 function writeSession(root: string, session: Session, options: Options, next: () => number): void {
   const project = PROJECTS[session.project];
   if (!project) throw new Error(`no project ${session.project}`);
-  const cwd = workingFolder(project.cwd, options);
+  const cwd = workingFolder(
+    session.worktree ? `${project.cwd}/.claude/worktrees/${session.worktree}` : project.cwd,
+    options,
+  );
   const id = uuid(next);
   const folder = join(root, "projects", transcriptFolder(cwd));
   const startMs = at(session.day, session.start);
@@ -555,7 +566,9 @@ function writeSession(root: string, session: Session, options: Options, next: ()
     );
   });
   writeLines(join(folder, `${id}.jsonl`), [
-    { type: "ai-title", sessionId: id, aiTitle: session.title },
+    ...(session.title === null
+      ? []
+      : [{ type: "ai-title", sessionId: id, aiTitle: session.title }]),
     ...own,
   ]);
 
@@ -668,8 +681,9 @@ function generatedSessions(): Session[] {
         const startMinutes = 8 * 60 + Math.floor(next() * 10 * 60);
         const minutes = 15 + Math.floor(next() * 120);
         const perRequest = PER_REQUEST[model] ?? 0.04;
+        const given = TITLES[title++ % TITLES.length] ?? "Session";
         sessions.push({
-          title: TITLES[title++ % TITLES.length] ?? "Session",
+          title: project === UNTITLED ? null : given,
           project,
           day,
           start: `${String(Math.floor(startMinutes / 60)).padStart(2, "0")}:${String(startMinutes % 60).padStart(2, "0")}`,

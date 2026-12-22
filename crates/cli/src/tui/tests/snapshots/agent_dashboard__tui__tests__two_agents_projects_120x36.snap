@@ -11,7 +11,7 @@ expression: shown(&state)
  6 ││     website                     28    Thu 8 Oct 09:42      1,093    16.3M   ▃▃▂▆▃▇▅▆▃▃█▆█▄▇▃▄▄▅▄▅▅▄▃▆▅▆▇▆▃    $43.72 ││
  7 ││     infra                       22    Wed 7 Oct 07:42        874    13.1M   ▃▄▂▅▅▄▇▅▃▃▆█▅▆▆▃▄▄▅▅▅█▃▄▅▆▇▅█▂    $34.98 ││
  8 ││     notes                        9    Tue 6 Oct 05:42        364     5.4M   ▃▃▃▄▄▇▅▄▃▃▅▆█▅▄▄▃▄▄▆▄▅▄▃▄▅▆▄▆▃    $14.57 ││
- 9 ││     Other projects              18    Mon 5 Oct 03:42        582     8.7M   ▃▃▃▅▅▆▆▆▄▄█▇▇▆▇▄▃▄▄▆▅▇▄▃▆▇▇▇▆▃    $23.32 ││
+ 9 ││     Other projects ►            18    Mon 5 Oct 03:42        582     8.7M   ▃▃▃▅▅▆▆▆▄▄█▇▇▆▇▄▃▄▄▆▅▇▄▃▆▇▇▇▆▃    $23.32 ││
 10 ││   ■ Copilot CLI                 23    Sat 10 Oct 13:42       292     6.4M   ▄▄▄▃▄▅▆▇▃▃▄▄▅▅▆▄▄▂▄▆▄▄▃▃█▇▃▅▅▃    $17.18 ││
 11 ││ ›   agent-dashboard             14    Sat 10 Oct 13:42       175     3.8M   ▄▃▄▄▃▅▇▇▃▃▄▅▄▄▇▄▄▂▄▆▄▄▃▄█▆▃▅▆▃    $10.31 ││
 12 ││   Total                        237                         7,577     115M                                    $308.65 ││
@@ -49,7 +49,7 @@ styles
  6 │d     eeeeeee                     ee    bbbbbbbbbbbbbbb      eeeee    eeeee   ffffffffffffffffffffffffffffff    aaaaaa d│
  7 │d     eeeee                       ee    bbbbbbbbbbbbbbb        eee    eeeee   ffffffffffffffffffffffffffffff    aaaaaa d│
  8 │d     eeeee                        e    bbbbbbbbbbbbbbb        eee     eeee   ffffffffffffffffffffffffffffff    aaaaaa d│
- 9 │d     bbbbbbbbbbbbbb              ee    bbbbbbbbbbbbbbb        eee     eeee   ffffffffffffffffffffffffffffff    aaaaaa d│
+ 9 │d     bbbbbbbbbbbbbbbb            ee    bbbbbbbbbbbbbbb        eee     eeee   ffffffffffffffffffffffffffffff    aaaaaa d│
 10 │d   g aaaaaaaaaaa                 ee    bbbbbbbbbbbbbbbb       eee     eeee   ffffffffffffffffffffffffffffff    aaaaaa d│
 11 │dhihhhjjjjjjjjjjjjjjjhhhhhhhhhhhhhjjhhhhkkkkkkkkkkkkkkkkhhhhhhhjjjhhhhhjjjjhhhllllllllllllllllllllllllllllllhhhhmmmmmmhd│
 12 │d   aaaaa                        eee                         eeeee     eeee                                    aaaaaaa d│

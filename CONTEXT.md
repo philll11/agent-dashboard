@@ -40,8 +40,12 @@ Copilot CLI calls it a sub-agent.
 _Avoid_: sidechain, task, agent (on its own)
 
 **Project**:
-The working folder a session ran in, shared by every agent that worked there.
+The working folder a session ran in, shared by every agent that worked there; a git worktree counts with its repository, and the case of a Windows drive letter makes no difference.
 _Avoid_: workspace, repo, cwd
+
+**Worktree**:
+A second checkout of a git repository in a folder of its own, whose sessions belong to the repository's project.
+_Avoid_: branch, copy, checkout
 
 **Request**:
 One call from an agent to a model, with the tokens it used.

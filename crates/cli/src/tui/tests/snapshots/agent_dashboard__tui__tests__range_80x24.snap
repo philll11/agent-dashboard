@@ -8,11 +8,11 @@ expression: shown(&state)
  3 ││ Five-hour window 42%  ███████░░░░░░░░░  17:00       │   7 days               ││
  4 ││ Weekly, all      71%  ███████████░░░░░  ▲ over 70% ·│   30 days            ✓ ││
  5 ││ Weekly, Fable    18%  ███░░░░░░░░░░░░░  Thu 09:00   │ › This month           ││
- 6 │└─────────────────────────────────────────────────────│   All time             ││
- 7 │┌─ Cost, API-equivalent ──────────────────────────────│                        ││
- 8 ││ Today $5.05   Week $64.82   Month $99.18            │ Enter applies          ││
- 9 │└─────────────────────────────────────────────────────└────────────────────────┘│
-10 │┌─ Cost per day by model · 30 days ──────────────┐┌─ Top projects · 30 days ───┐│
+ 6 │└─────────────────────────────────────────────────────│   Last month           ││
+ 7 │┌─ Cost, API-equivalent ──────────────────────────────│   All time             ││
+ 8 ││ Today $5.05   Week $64.82   Month $99.18            │                        ││
+ 9 │└─────────────────────────────────────────────────────│ Enter applies          ││
+10 │┌─ Cost per day by model · 30 days ──────────────┐┌─ T└────────────────────────┘│
 11 ││  $20                                           ││ agent-dash… ██████ $110.76 ││
 12 ││                                                ││ api-gateway ███░░░  $64.12 ││
 13 ││                █ █                             ││ website     ██░░░░  $43.72 ││
@@ -36,8 +36,8 @@ styles
  5 │aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaefeeeeeeeeeeeeeeeeeeeeeea│
  6 │aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccca│
  7 │aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccca│
- 8 │aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacgggggggggggggcccccccccca│
- 9 │aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa│
+ 8 │aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccca│
+ 9 │aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacgggggggggggggcccccccccca│
 10 │aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa│
 11 │aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa│
 12 │aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa│

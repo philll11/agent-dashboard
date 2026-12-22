@@ -38,6 +38,21 @@ const otherRequests: NonNullable<Scenario["patch"]> = (method, result) => {
   return { ...page, rows: page.rows.map(gateway) };
 };
 
+/** The gateway's project as though its name and folder had no place to break. */
+const longNames: NonNullable<Scenario["patch"]> = (_method, result) => {
+  const renamed = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(renamed);
+    if (value === null || typeof value !== "object") return value;
+    const entries = Object.entries(value).map(([key, item]) => [key, renamed(item)] as const);
+    const name = { name: "GatewayForEveryCustomerAndEveryRegion", path: "/srv/" + "x".repeat(60) };
+    return {
+      ...Object.fromEntries(entries),
+      ...("path" in value && "name" in value && value.name === "api-gateway" ? name : {}),
+    };
+  };
+  return renamed(result);
+};
+
 /** The running session as though it used only a model the price table does not list. */
 const unpricedSession: NonNullable<Scenario["patch"]> = (method, result) => {
   const unpriced = (row: Record<string, unknown>) => {
@@ -89,7 +104,8 @@ export const SCENARIOS: Record<string, Scenario> = {
   "too-new-schema": { options: { tooNewSchema: true }, unreadable: true },
   /** The claude-usage dashboard's database holds July, which no transcript does. */
   "claude-usage": { options: { claudeUsage: true } },
-  /** Servers of their own for the browser tests that change something. */
+  /** Servers of their own for the browser tests that change something. No other test uses them, since
+   * what it finds there would depend on which ran first. */
   "change-status-line": { options: { noLimits: true } },
   "change-endpoint": { options: { noLimits: true } },
   "change-folders": {},
@@ -98,6 +114,8 @@ export const SCENARIOS: Record<string, Scenario> = {
   "other-requests": { patch: otherRequests },
   /** The daily check for a newer price table is on, and found one this morning. */
   "prices-refreshed": { patch: pricesRefreshed },
+  /** A project's name and folder are long and have no place to break. */
+  "long-names": { patch: longNames },
   /** The running session used only a model the price table does not list. */
   "unpriced-session": { patch: unpricedSession },
   /** A server of its own for the browser tests that save exports. */

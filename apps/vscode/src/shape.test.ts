@@ -60,7 +60,14 @@ function model(id: string, name: string, usd: number): ModelRow {
 }
 
 function project(id: string, name: string, usd: number): Overview["projects"][number] {
-  return { project: { id, name }, sessions: 3, lastMs: NOW, totals: totals(usd), dailyCost: [] };
+  return {
+    project: { id, name },
+    worktrees: [],
+    sessions: 3,
+    lastMs: NOW,
+    totals: totals(usd),
+    dailyCost: [],
+  };
 }
 
 function overview(models: ModelRow[], projects: Overview["projects"] = []): Overview {

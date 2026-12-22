@@ -1,7 +1,7 @@
 // The server's answers, kept by request and refreshed in place when the history or the plan limits
 // change, so that numbers update without blanking or jumping.
 
-import { createContext, useCallback, useContext, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useState, useSyncExternalStore } from "react";
 
 import type { Backend, Method, Params, Progress, Result } from "@agent-dashboard/protocol";
 
@@ -187,6 +187,24 @@ export function useRequest<M extends Method>(
   );
   /* eslint-enable react-hooks/exhaustive-deps */
   return useSyncExternalStore(subscribe, snapshot) as Answer<Result<M>>;
+}
+
+/** An answer with the parameters it answers. */
+export interface Kept<P, T> {
+  params: P;
+  data: T;
+}
+
+/** The answer to `params`, or while it is on its way the one shown before, so that a list keeps
+ * its rows while it is sorted, searched or turned to another page. */
+export function useKept<P, T>(params: P, answer: Answer<T>): Kept<P, T> | undefined {
+  const [kept, setKept] = useState<Kept<P, T>>();
+  if (answer.data !== undefined && answer.data !== kept?.data) {
+    const next = { params, data: answer.data };
+    setKept(next);
+    return next;
+  }
+  return answer.data === undefined && answer.error ? undefined : kept;
 }
 
 /** How far a read of new transcript content has got, while one is under way. */
