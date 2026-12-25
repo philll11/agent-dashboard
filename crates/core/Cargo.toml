@@ -12,7 +12,7 @@ publish = false
 dirs = "7.0.0"
 jiff = { version = "1.1.0", features = ["serde"] }
 memchr = "2.8.4"
-rusqlite = { version = "0.43.0", default-features = false, features = ["bundled", "cache", "fallible_uint"] }
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled", "cache", "fallible_uint"] }
 ring = "0.17.14"
 rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1.0.228", features = ["derive"] }
